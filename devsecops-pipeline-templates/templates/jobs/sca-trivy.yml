@@ -1,0 +1,61 @@
+parameters:
+  - name: agentPool
+    type: object
+  - name: os
+    type: string
+    default: 'linux'
+    values: [linux, windows]
+  - name: sourcePath
+    type: string
+    default: 'self'
+  - name: warnOnly
+    type: boolean
+    default: false
+
+jobs:
+  - job: sca_trivy
+    displayName: 'SCA (Trivy fs) [Tier 2]'
+    pool:
+      name: ${{ parameters.agentPool.name }}
+      demands:
+        - ${{ if eq(parameters.os, 'linux') }}:
+          - ImageOverride -equals ${{ parameters.agentPool.linuxImage }}
+        - ${{ if eq(parameters.os, 'windows') }}:
+          - ImageOverride -equals ${{ parameters.agentPool.windowsImage }}
+    steps:
+      - template: ../steps/checkout-sources.yml
+
+      - template: ../steps/install-tools.yml
+        parameters:
+          tools: [trivy]
+
+      - bash: |
+          set -e
+          mkdir -p "$(SARIF_DIR)" "$(REPORT_DIR)"
+          trivy fs \
+            --scanners vuln,license,misconfig \
+            --severity HIGH,CRITICAL \
+            --ignore-unfixed=$(FAIL_ON_FIXED_ONLY) \
+            --format sarif \
+            --output "$(SARIF_DIR)/trivy-fs.sarif" \
+            "$(Build.SourcesDirectory)/${{ parameters.sourcePath }}"
+          trivy fs \
+            --scanners vuln,license,misconfig \
+            --severity HIGH,CRITICAL \
+            --ignore-unfixed=$(FAIL_ON_FIXED_ONLY) \
+            --format json \
+            --output "$(REPORT_DIR)/trivy-fs.json" \
+            "$(Build.SourcesDirectory)/${{ parameters.sourcePath }}"
+        displayName: 'Run Trivy fs (vuln + license + misconfig)'
+
+      - template: ../steps/publish-sarif.yml
+        parameters:
+          scannerName: trivy-fs
+          sarifPath: '$(SARIF_DIR)/trivy-fs.sarif'
+
+      - template: ../steps/severity-gate.yml
+        parameters:
+          scannerName: trivy-fs
+          sarifPath: '$(SARIF_DIR)/trivy-fs.sarif'
+          failLevel: '$(SEVERITY_FAIL_LEVEL)'
+          warnOnly: ${{ parameters.warnOnly }}

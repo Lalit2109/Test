@@ -1,0 +1,53 @@
+parameters:
+  - name: agentPool
+    type: object
+  - name: os
+    type: string
+    default: 'linux'
+    values: [linux, windows]
+  - name: sourcePath
+    type: string
+    default: 'self'
+  - name: warnOnly
+    type: boolean
+    default: true
+
+jobs:
+  - job: iac_tfsec
+    displayName: 'IaC scan (tfsec, second opinion) [Tier 2]'
+    pool:
+      name: ${{ parameters.agentPool.name }}
+      demands:
+        - ${{ if eq(parameters.os, 'linux') }}:
+          - ImageOverride -equals ${{ parameters.agentPool.linuxImage }}
+        - ${{ if eq(parameters.os, 'windows') }}:
+          - ImageOverride -equals ${{ parameters.agentPool.windowsImage }}
+    steps:
+      - template: ../steps/checkout-sources.yml
+
+      - template: ../steps/install-tools.yml
+        parameters:
+          tools: [tfsec]
+
+      - bash: |
+          set +e
+          mkdir -p "$(SARIF_DIR)" "$(REPORT_DIR)"
+          tfsec \
+            "$(Build.SourcesDirectory)/${{ parameters.sourcePath }}" \
+            --format sarif \
+            --out "$(SARIF_DIR)/tfsec.sarif" \
+            --soft-fail
+        displayName: 'Run tfsec'
+
+      - template: ../steps/publish-sarif.yml
+        parameters:
+          scannerName: tfsec
+          sarifPath: '$(SARIF_DIR)/tfsec.sarif'
+
+      - template: ../steps/severity-gate.yml
+        parameters:
+          scannerName: tfsec
+          sarifPath: '$(SARIF_DIR)/tfsec.sarif'
+          failLevel: '$(SEVERITY_FAIL_LEVEL)'
+          failOnFixedOnly: false
+          warnOnly: ${{ parameters.warnOnly }}

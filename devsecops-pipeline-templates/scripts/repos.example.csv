@@ -1,0 +1,6 @@
+project,repo,stack
+Orders,orders-api,
+Orders,orders-web,react
+Payments,payments-svc,node
+Inventory,inventory-svc,java
+Platform,platform-network,terraform

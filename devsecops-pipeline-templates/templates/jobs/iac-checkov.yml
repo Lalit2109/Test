@@ -1,0 +1,65 @@
+parameters:
+  - name: agentPool
+    type: object
+  - name: os
+    type: string
+    default: 'linux'
+    values: [linux, windows]
+  - name: sourcePath
+    type: string
+    default: 'self'
+  - name: frameworks
+    type: string
+    default: 'terraform,bicep,arm,kubernetes,dockerfile,github_actions,secrets'
+  - name: warnOnly
+    type: boolean
+    default: false
+  - name: tier
+    type: string
+    default: 'tier2'
+    values: [tier1, tier2]
+
+jobs:
+  - job: iac_checkov
+    displayName: 'IaC scan (Checkov) [${{ parameters.tier }}]'
+    pool:
+      name: ${{ parameters.agentPool.name }}
+      demands:
+        - ${{ if eq(parameters.os, 'linux') }}:
+          - ImageOverride -equals ${{ parameters.agentPool.linuxImage }}
+        - ${{ if eq(parameters.os, 'windows') }}:
+          - ImageOverride -equals ${{ parameters.agentPool.windowsImage }}
+    steps:
+      - template: ../steps/checkout-sources.yml
+
+      - template: ../steps/install-tools.yml
+        parameters:
+          tools: [checkov]
+
+      - bash: |
+          set +e
+          mkdir -p "$(SARIF_DIR)" "$(REPORT_DIR)"
+          checkov \
+            --directory "$(Build.SourcesDirectory)/${{ parameters.sourcePath }}" \
+            --framework ${{ parameters.frameworks }} \
+            --external-checks-dir "$(Build.SourcesDirectory)/templates/policies/checkov-custom" \
+            --output sarif --output-file-path "$(SARIF_DIR)" \
+            --soft-fail-on LOW,MEDIUM \
+            --quiet
+          rc=$?
+          mv "$(SARIF_DIR)/results_sarif.sarif" "$(SARIF_DIR)/checkov.sarif" 2>/dev/null || true
+          echo "##vso[task.setvariable variable=CHECKOV_RC]$rc"
+        displayName: 'Run Checkov'
+
+      - template: ../steps/publish-sarif.yml
+        parameters:
+          scannerName: checkov
+          sarifPath: '$(SARIF_DIR)/checkov.sarif'
+
+      - template: ../steps/severity-gate.yml
+        parameters:
+          scannerName: checkov
+          sarifPath: '$(SARIF_DIR)/checkov.sarif'
+          failLevel: '$(SEVERITY_FAIL_LEVEL)'
+          failOnFixedOnly: false
+          warnOnly: ${{ parameters.warnOnly }}

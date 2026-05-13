@@ -1,0 +1,13 @@
+variables:
+  TEMPLATE_VERSION: 'v1'
+  ARTIFACT_ROOT: '$(Build.ArtifactStagingDirectory)/security'
+  SARIF_DIR: '$(Build.ArtifactStagingDirectory)/security/sarif'
+  REPORT_DIR: '$(Build.ArtifactStagingDirectory)/security/reports'
+  SBOM_DIR: '$(Build.ArtifactStagingDirectory)/security/sbom'
+  SEVERITY_FAIL_LEVEL: 'HIGH'
+  FAIL_ON_FIXED_ONLY: 'true'
+  SUPPRESSIONS_FILE: '.security/suppressions.yml'
+
+  # tier2 = full battery. True for PR builds, pushes to main/develop/release/*.
+  # Tier-1-only jobs run unconditionally; Tier-2 jobs check this flag.
+  tier2: $[ or( eq(variables['Build.Reason'], 'PullRequest'), in(variables['Build.SourceBranch'], 'refs/heads/main', 'refs/heads/develop'), startsWith(variables['Build.SourceBranch'], 'refs/heads/release/') ) ]

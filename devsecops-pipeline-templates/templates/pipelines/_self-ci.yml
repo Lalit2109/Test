@@ -1,0 +1,70 @@
+parameters:
+  - name: agentPool
+    type: object
+    default:
+      name: 'managed-devops-pool'
+      linuxImage: 'ubuntu-22.04'
+      windowsImage: 'windows-2025'
+
+trigger:
+  branches:
+    include: [main]
+
+pr:
+  branches:
+    include: [main]
+
+pool:
+  name: ${{ parameters.agentPool.name }}
+  demands:
+    - ImageOverride -equals ${{ parameters.agentPool.linuxImage }}
+
+jobs:
+  - job: lint
+    displayName: 'Lint + contract checks'
+    steps:
+      - checkout: self
+        path: 's/templates'
+
+      - bash: |
+          set -e
+          pip install --quiet yamllint
+          yamllint -d "{extends: relaxed, rules: {line-length: {max: 200}}}" templates/ docs/examples/
+        displayName: 'yamllint'
+
+      - bash: |
+          set -e
+          echo "Checking that docs/examples never pin to refs/heads/*..."
+          if grep -rnE 'ref:\s*refs/heads/' docs/examples/; then
+            echo "##vso[task.logissue type=error]Consumer examples must pin refs/tags/, not refs/heads/"
+            exit 1
+          fi
+          echo "OK"
+        displayName: 'Enforce tag-pin in examples'
+
+      - bash: |
+          set -e
+          python3 -m pip install --quiet pyyaml
+          python3 -c "import yaml,sys,glob; [yaml.safe_load(open(p)) for p in glob.glob('templates/**/*.yml',recursive=True)]"
+        displayName: 'Parse all template YAML'
+
+      - bash: |
+          set -e
+          bash scripts/severity-gate.sh \
+            --scanner self-test --sarif tests/sarif-sample.sarif \
+            --fail-level CRITICAL --fail-on-fixed-only false
+        displayName: 'severity-gate self-test (CRITICAL threshold, no findings)'
+
+  - job: detect_drift
+    displayName: 'Detect uncommitted template version bump'
+    dependsOn: lint
+    steps:
+      - checkout: self
+      - bash: |
+          set -e
+          ver=$(cat VERSION 2>/dev/null || echo "v1.0.0")
+          echo "Current template VERSION: $ver"
+          if ! git log -1 --pretty=%B | grep -qE '(feat|fix|chore|docs|refactor|test|ci):'; then
+            echo "##vso[task.logissue type=warning]Commit message does not follow conventional commits."
+          fi
+        displayName: 'Version + commit lint'

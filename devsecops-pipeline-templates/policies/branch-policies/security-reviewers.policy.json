@@ -1,0 +1,15 @@
+{
+  "type": "Required reviewers",
+  "isBlocking": true,
+  "settings": {
+    "requiredReviewerIds": ["__SECURITY_GROUP_ID__"],
+    "minimumApproverCount": 1,
+    "creatorVoteCounts": false,
+    "filenamePatterns": [
+      ".security/suppressions.yml",
+      "azure-pipelines.yml"
+    ],
+    "addedFilesOnly": false,
+    "message": "Changes to security suppressions or pipeline contract require Security team review."
+  }
+}

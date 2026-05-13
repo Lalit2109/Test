@@ -1,0 +1,60 @@
+parameters:
+  - name: agentPool
+    type: object
+  - name: os
+    type: string
+    default: 'linux'
+    values: [linux, windows]
+  - name: projectName
+    type: string
+  - name: sourcePath
+    type: string
+    default: 'self'
+  - name: warnOnly
+    type: boolean
+    default: false
+
+jobs:
+  - job: sca_dependency_check
+    displayName: 'SCA (OWASP Dependency-Check) [Tier 2]'
+    pool:
+      name: ${{ parameters.agentPool.name }}
+      demands:
+        - ${{ if eq(parameters.os, 'linux') }}:
+          - ImageOverride -equals ${{ parameters.agentPool.linuxImage }}
+        - ${{ if eq(parameters.os, 'windows') }}:
+          - ImageOverride -equals ${{ parameters.agentPool.windowsImage }}
+    steps:
+      - template: ../steps/checkout-sources.yml
+
+      - template: ../steps/install-tools.yml
+        parameters:
+          tools: [dependency-check]
+
+      - bash: |
+          set -e
+          mkdir -p "$(SARIF_DIR)" "$(REPORT_DIR)"
+          dependency-check.sh \
+            --project "${{ parameters.projectName }}" \
+            --scan "$(Build.SourcesDirectory)/${{ parameters.sourcePath }}" \
+            --format SARIF --format JSON --format HTML \
+            --out "$(REPORT_DIR)/dependency-check" \
+            --failOnCVSS 7 \
+            --enableExperimental \
+            --disableAssembly \
+            --suppression "$(Build.SourcesDirectory)/templates/policies/dc-suppressions.xml" || rc=$?
+          cp "$(REPORT_DIR)/dependency-check/dependency-check-report.sarif" "$(SARIF_DIR)/dependency-check.sarif" 2>/dev/null || true
+          exit ${rc:-0}
+        displayName: 'Run OWASP Dependency-Check'
+
+      - template: ../steps/publish-sarif.yml
+        parameters:
+          scannerName: dependency-check
+          sarifPath: '$(SARIF_DIR)/dependency-check.sarif'
+
+      - template: ../steps/severity-gate.yml
+        parameters:
+          scannerName: dependency-check
+          sarifPath: '$(SARIF_DIR)/dependency-check.sarif'
+          failLevel: '$(SEVERITY_FAIL_LEVEL)'
+          warnOnly: ${{ parameters.warnOnly }}

@@ -1,0 +1,67 @@
+parameters:
+  - name: agentPool
+    type: object
+  - name: os
+    type: string
+    default: 'linux'
+    values: [linux, windows]
+  - name: imageRef
+    type: string
+
+jobs:
+  - job: sbom_syft_cosign
+    displayName: 'SBOM (Syft) + sign (cosign) [Tier 2]'
+    pool:
+      name: ${{ parameters.agentPool.name }}
+      demands:
+        - ${{ if eq(parameters.os, 'linux') }}:
+          - ImageOverride -equals ${{ parameters.agentPool.linuxImage }}
+        - ${{ if eq(parameters.os, 'windows') }}:
+          - ImageOverride -equals ${{ parameters.agentPool.windowsImage }}
+    steps:
+      - template: ../steps/checkout-sources.yml
+
+      - template: ../steps/install-tools.yml
+        parameters:
+          tools: [syft, cosign]
+
+      - task: AzureCLI@2
+        displayName: 'ACR login'
+        inputs:
+          azureSubscription: '$(ACR_SERVICE_CONNECTION)'
+          scriptType: bash
+          scriptLocation: inlineScript
+          inlineScript: az acr login --name $(ACR_NAME)
+
+      - bash: |
+          set -e
+          mkdir -p "$(SBOM_DIR)"
+          IMG="${{ parameters.imageRef }}"
+          SAFE_NAME=$(echo "$IMG" | tr '/:' '__')
+          syft "$IMG" -o cyclonedx-json="$(SBOM_DIR)/${SAFE_NAME}.cyclonedx.json"
+          syft "$IMG" -o spdx-json="$(SBOM_DIR)/${SAFE_NAME}.spdx.json"
+        displayName: 'Generate SBOM'
+
+      - task: AzureKeyVault@2
+        displayName: 'Fetch cosign signing key'
+        inputs:
+          azureSubscription: '$(ACR_SERVICE_CONNECTION)'
+          KeyVaultName: '$(COSIGN_KEY_VAULT)'
+          SecretsFilter: '$(COSIGN_KEY_NAME),$(COSIGN_KEY_NAME)-password'
+
+      - bash: |
+          set -e
+          IMG="${{ parameters.imageRef }}"
+          echo "$(${COSIGN_KEY_NAME})" > /tmp/cosign.key
+          export COSIGN_PASSWORD="$(${COSIGN_KEY_NAME}-password)"
+          cosign sign --key /tmp/cosign.key --yes "$IMG"
+          SAFE_NAME=$(echo "$IMG" | tr '/:' '__')
+          cosign attach sbom --sbom "$(SBOM_DIR)/${SAFE_NAME}.cyclonedx.json" "$IMG" || true
+          cosign attest --predicate "$(SBOM_DIR)/${SAFE_NAME}.cyclonedx.json" \
+            --type cyclonedx --key /tmp/cosign.key --yes "$IMG"
+          rm -f /tmp/cosign.key
+        displayName: 'Sign image + attach SBOM attestation'
+
+      - publish: '$(SBOM_DIR)'
+        artifact: 'sbom-$(Build.BuildId)'
+        displayName: 'Publish SBOM artifact'

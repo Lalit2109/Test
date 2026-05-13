@@ -1,0 +1,27 @@
+# Per project convention: keep .md files (except README) in docs/ and exclude docs/ from VCS
+docs/
+
+# Scanner output
+*.sarif
+*.sarif.json
+trivy-report.*
+gitleaks-report.*
+dependency-check-report.*
+checkov-report.*
+zap-report.*
+
+# Local SBOM artefacts
+sbom-*.json
+sbom-*.xml
+
+# Tool caches
+.scannerwork/
+.sonar/
+.semgrep/
+.trivycache/
+
+# OS / editor
+.DS_Store
+.vscode/
+.idea/
+*.log

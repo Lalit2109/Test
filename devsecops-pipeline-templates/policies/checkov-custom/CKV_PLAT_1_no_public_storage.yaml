@@ -1,0 +1,12 @@
+metadata:
+  id: CKV_PLAT_1
+  name: Storage accounts must not allow public blob access
+  category: NETWORKING
+  severity: HIGH
+definition:
+  cond_type: attribute
+  resource_types:
+    - azurerm_storage_account
+  attribute: allow_nested_items_to_be_public
+  operator: not_equals
+  value: true

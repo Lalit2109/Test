@@ -1,0 +1,42 @@
+parameters:
+  - name: agentPool
+    type: object
+    default:
+      name: 'managed-devops-pool'
+      linuxImage: 'ubuntu-22.04'
+      windowsImage: 'windows-2025'
+
+trigger: none
+
+schedules:
+  - cron: '0 7 * * MON'
+    displayName: 'Weekly Monday 07:00 UTC'
+    branches:
+      include: [main]
+    always: true
+
+pool:
+  name: ${{ parameters.agentPool.name }}
+  demands:
+    - ImageOverride -equals ${{ parameters.agentPool.windowsImage }}
+
+variables:
+  - group: ado-readonly-pat
+  - name: ORG_URL
+    value: 'https://dev.azure.com/contoso'
+  - name: TEAMS_WEBHOOK
+    value: ''
+
+steps:
+  - checkout: self
+
+  - pwsh: |
+      $env:AZURE_DEVOPS_EXT_PAT = '$(ADO_READONLY_PAT)'
+      ./scripts/compliance-report.ps1 `
+        -OrgUrl '$(ORG_URL)' `
+        -OutCsv '$(Build.ArtifactStagingDirectory)/compliance.csv' `
+        -TeamsWebhook '$(TEAMS_WEBHOOK)'
+    displayName: 'Run weekly compliance report'
+
+  - publish: '$(Build.ArtifactStagingDirectory)'
+    artifact: 'compliance-report-$(Build.BuildId)'

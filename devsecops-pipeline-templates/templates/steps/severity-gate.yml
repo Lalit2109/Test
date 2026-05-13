@@ -1,0 +1,27 @@
+parameters:
+  - name: scannerName
+    type: string
+  - name: sarifPath
+    type: string
+  - name: failLevel
+    type: string
+    default: 'HIGH'
+  - name: failOnFixedOnly
+    type: boolean
+    default: true
+  - name: warnOnly
+    type: boolean
+    default: false
+
+steps:
+  - bash: |
+      set -euo pipefail
+      bash "$(Build.SourcesDirectory)/templates/scripts/severity-gate.sh" \
+        --scanner "${{ parameters.scannerName }}" \
+        --sarif "${{ parameters.sarifPath }}" \
+        --fail-level "${{ parameters.failLevel }}" \
+        --fail-on-fixed-only "${{ parameters.failOnFixedOnly }}" \
+        --warn-only "${{ parameters.warnOnly }}" \
+        --suppressions "$(Build.SourcesDirectory)/self/$(SUPPRESSIONS_FILE)"
+    displayName: 'Severity gate: ${{ parameters.scannerName }}'
+    condition: always()

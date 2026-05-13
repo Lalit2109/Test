@@ -1,0 +1,63 @@
+parameters:
+  - name: agentPool
+    type: object
+  - name: dockerImageName
+    type: string
+  - name: dockerImageTag
+    type: string
+    default: '$(Build.BuildId)'
+  - name: dockerfile
+    type: string
+    default: 'Dockerfile'
+  - name: buildContext
+    type: string
+    default: '.'
+  - name: dependsOn
+    type: object
+    default: ['SecurityScan']
+
+stages:
+  - stage: ContainerBuildScan
+    displayName: 'Container build, scan, SBOM, sign [Tier 2]'
+    dependsOn: ${{ parameters.dependsOn }}
+    condition: and(succeeded(), eq(variables.tier2, 'True'))
+    variables:
+      - template: ../variables/common.yml
+      - template: ../variables/acr.yml
+    jobs:
+      - job: build_and_push
+        displayName: 'Build + push to ACR'
+        pool:
+          name: ${{ parameters.agentPool.name }}
+          demands:
+            - ImageOverride -equals ${{ parameters.agentPool.linuxImage }}
+        steps:
+          - template: ../steps/checkout-sources.yml
+
+          - task: AzureCLI@2
+            displayName: 'ACR login'
+            inputs:
+              azureSubscription: '$(ACR_SERVICE_CONNECTION)'
+              scriptType: bash
+              scriptLocation: inlineScript
+              inlineScript: az acr login --name $(ACR_NAME)
+
+          - bash: |
+              set -e
+              cd "$(Build.SourcesDirectory)/self/${{ parameters.buildContext }}"
+              IMG="$(ACR_LOGIN_SERVER)/${{ parameters.dockerImageName }}:${{ parameters.dockerImageTag }}"
+              docker build -f "${{ parameters.dockerfile }}" -t "$IMG" .
+              docker push "$IMG"
+              echo "##vso[task.setvariable variable=IMAGE_REF;isOutput=true]$IMG"
+            name: build
+            displayName: 'docker build + push'
+
+      - template: ../jobs/container-trivy.yml
+        parameters:
+          agentPool: ${{ parameters.agentPool }}
+          imageRef: '$(ACR_LOGIN_SERVER)/${{ parameters.dockerImageName }}:${{ parameters.dockerImageTag }}'
+
+      - template: ../jobs/sbom-syft-cosign.yml
+        parameters:
+          agentPool: ${{ parameters.agentPool }}
+          imageRef: '$(ACR_LOGIN_SERVER)/${{ parameters.dockerImageName }}:${{ parameters.dockerImageTag }}'

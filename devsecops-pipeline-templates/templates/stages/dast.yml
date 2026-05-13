@@ -1,0 +1,29 @@
+parameters:
+  - name: agentPool
+    type: object
+  - name: targetUrl
+    type: string
+  - name: scanType
+    type: string
+    default: 'baseline'
+  - name: warnOnly
+    type: boolean
+    default: true
+  - name: dependsOn
+    type: object
+    default: []
+
+stages:
+  - stage: DAST
+    displayName: 'DAST (OWASP ZAP) [Tier 2]'
+    dependsOn: ${{ parameters.dependsOn }}
+    condition: and(succeeded(), eq(variables.tier2, 'True'))
+    variables:
+      - template: ../variables/common.yml
+    jobs:
+      - template: ../jobs/dast-zap.yml
+        parameters:
+          agentPool: ${{ parameters.agentPool }}
+          targetUrl: ${{ parameters.targetUrl }}
+          scanType: ${{ parameters.scanType }}
+          warnOnly: ${{ parameters.warnOnly }}

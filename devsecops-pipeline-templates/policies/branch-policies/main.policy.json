@@ -1,0 +1,47 @@
+{
+  "branch": "main",
+  "policies": [
+    {
+      "type": "Build",
+      "isBlocking": true,
+      "settings": {
+        "displayName": "DevSecOps build validation",
+        "queueOnSourceUpdateOnly": true,
+        "manualQueueOnly": false,
+        "validDuration": 720,
+        "minimumApprovingReviewCount": 0
+      }
+    },
+    {
+      "type": "Minimum number of reviewers",
+      "isBlocking": true,
+      "settings": {
+        "minimumApproverCount": 1,
+        "creatorVoteCounts": false,
+        "allowDownvotes": false,
+        "resetOnSourcePush": true,
+        "requireVoteOnLastIteration": true
+      }
+    },
+    {
+      "type": "Comment requirements",
+      "isBlocking": true,
+      "settings": {}
+    },
+    {
+      "type": "Work item linking",
+      "isBlocking": false,
+      "settings": {}
+    },
+    {
+      "type": "Status",
+      "isBlocking": true,
+      "settings": {
+        "statusName": "security/sonarqube",
+        "statusGenre": "sonarqube",
+        "authorId": null,
+        "invalidateOnSourceUpdate": true
+      }
+    }
+  ]
+}

@@ -1,0 +1,121 @@
+parameters:
+  - name: agentPool
+    type: object
+    default:
+      name: 'managed-devops-pool'
+      linuxImage: 'ubuntu-22.04'
+      windowsImage: 'windows-2025'
+  - name: projectName
+    type: string
+  - name: sonarProjectKey
+    type: string
+  - name: sonarProjectName
+    type: string
+    default: ''
+  - name: buildCommand
+    type: string
+    default: ''
+  - name: testCommand
+    type: string
+    default: ''
+  - name: coverageReportPaths
+    type: string
+    default: ''
+  - name: enableSonar
+    type: boolean
+    default: true
+  - name: enableSemgrep
+    type: boolean
+    default: true
+  - name: enableDependencyCheck
+    type: boolean
+    default: false
+  - name: dockerImageName
+    type: string
+    default: ''
+  - name: dockerfile
+    type: string
+    default: 'Dockerfile'
+  - name: deployEnvironment
+    type: string
+    default: 'dev'
+  - name: dastTargetUrl
+    type: string
+    default: ''
+
+variables:
+  - template: ../variables/common.yml
+  - template: ../variables/sonarqube.yml
+  - template: ../variables/acr.yml
+
+resources:
+  repositories:
+    - repository: templates
+      type: git
+      name: Platform/devsecops-pipeline-templates
+      ref: refs/tags/v1
+
+trigger:
+  batch: true
+  branches:
+    include: ['*']
+  paths:
+    exclude:
+      - docs/**
+      - '**/*.md'
+      - '**/CODEOWNERS'
+
+pr:
+  branches:
+    include: [main, develop]
+  paths:
+    exclude:
+      - docs/**
+      - '**/*.md'
+
+stages:
+  - template: ../stages/security-scan.yml
+    parameters:
+      agentPool: ${{ parameters.agentPool }}
+      stack: generic
+      projectName: ${{ parameters.projectName }}
+      sonarProjectKey: ${{ parameters.sonarProjectKey }}
+      sonarProjectName: ${{ parameters.sonarProjectName }}
+      buildCommand: ${{ parameters.buildCommand }}
+      testCommand: ${{ parameters.testCommand }}
+      coverageReportPaths: ${{ parameters.coverageReportPaths }}
+      enableSonar: ${{ parameters.enableSonar }}
+      enableSemgrep: ${{ parameters.enableSemgrep }}
+      enableDependencyCheck: ${{ parameters.enableDependencyCheck }}
+
+  - ${{ if ne(parameters.dockerImageName, '') }}:
+      - template: ../stages/container-and-sbom.yml
+        parameters:
+          agentPool: ${{ parameters.agentPool }}
+          dockerImageName: ${{ parameters.dockerImageName }}
+          dockerfile: ${{ parameters.dockerfile }}
+
+  - stage: Deploy
+    dependsOn:
+      - SecurityScan
+      - ${{ if ne(parameters.dockerImageName, '') }}: ContainerBuildScan
+    condition: and(succeeded(), eq(variables.tier2, 'True'), eq(variables['Build.SourceBranch'], 'refs/heads/main'))
+    jobs:
+      - deployment: deploy
+        pool:
+          name: ${{ parameters.agentPool.name }}
+          demands:
+            - ImageOverride -equals ${{ parameters.agentPool.linuxImage }}
+        environment: '${{ parameters.deployEnvironment }}'
+        strategy:
+          runOnce:
+            deploy:
+              steps:
+                - bash: echo "TODO consumer override -- deploy ${{ parameters.projectName }} to ${{ parameters.deployEnvironment }}"
+
+  - ${{ if ne(parameters.dastTargetUrl, '') }}:
+      - template: ../stages/dast.yml
+        parameters:
+          agentPool: ${{ parameters.agentPool }}
+          targetUrl: ${{ parameters.dastTargetUrl }}
+          dependsOn: [Deploy]

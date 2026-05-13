@@ -1,0 +1,54 @@
+parameters:
+  - name: agentPool
+    type: object
+    default:
+      name: 'managed-devops-pool'
+      linuxImage: 'ubuntu-22.04'
+      windowsImage: 'windows-2025'
+  - name: projectName
+    type: string
+  - name: sonarProjectKey
+    type: string
+  - name: sonarProjectName
+    type: string
+    default: ''
+  - name: nodeVersion
+    type: string
+    default: '20.x'
+  - name: packageManager
+    type: string
+    default: 'npm'
+  - name: buildCommand
+    type: string
+    default: ''
+  - name: testCommand
+    type: string
+    default: ''
+  - name: coverageReportPaths
+    type: string
+    default: 'coverage/lcov.info'
+  - name: dockerImageName
+    type: string
+    default: ''
+  - name: deployEnvironment
+    type: string
+    default: 'dev'
+  - name: dastTargetUrl
+    type: string
+    default: ''
+
+extends:
+  template: node.yml
+  parameters:
+    agentPool: ${{ parameters.agentPool }}
+    projectName: ${{ parameters.projectName }}
+    sonarProjectKey: ${{ parameters.sonarProjectKey }}
+    sonarProjectName: ${{ parameters.sonarProjectName }}
+    nodeVersion: ${{ parameters.nodeVersion }}
+    packageManager: ${{ parameters.packageManager }}
+    buildCommand: ${{ parameters.buildCommand }}
+    testCommand: ${{ parameters.testCommand }}
+    coverageReportPaths: ${{ parameters.coverageReportPaths }}
+    dockerImageName: ${{ parameters.dockerImageName }}
+    deployEnvironment: ${{ parameters.deployEnvironment }}
+    dastTargetUrl: ${{ parameters.dastTargetUrl }}

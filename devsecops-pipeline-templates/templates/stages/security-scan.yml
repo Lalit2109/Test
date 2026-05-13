@@ -1,0 +1,218 @@
+parameters:
+  - name: agentPool
+    type: object
+  - name: stack
+    type: string
+    values: [dotnet, node, java, react, terraform, generic]
+  - name: projectName
+    type: string
+  - name: sonarProjectKey
+    type: string
+  - name: sonarProjectName
+    type: string
+    default: ''
+  - name: buildCommand
+    type: string
+    default: ''
+  - name: testCommand
+    type: string
+    default: ''
+  - name: coverageReportPaths
+    type: string
+    default: ''
+  - name: enableSecrets
+    type: boolean
+    default: true
+  - name: enableSemgrep
+    type: boolean
+    default: true
+  - name: enableSonar
+    type: boolean
+    default: true
+  - name: enableTrivyFs
+    type: boolean
+    default: true
+  - name: enableDependencyCheck
+    type: boolean
+    default: true
+  - name: enableCheckov
+    type: boolean
+    default: true
+  - name: enableTfsec
+    type: boolean
+    default: false
+  - name: stageName
+    type: string
+    default: 'SecurityScan'
+  - name: stageDisplayName
+    type: string
+    default: 'Security scans (tier-based)'
+  - name: dependsOn
+    type: object
+    default: []
+
+stages:
+  - stage: ${{ parameters.stageName }}
+    displayName: ${{ parameters.stageDisplayName }}
+    dependsOn: ${{ parameters.dependsOn }}
+    variables:
+      - template: ../variables/common.yml
+      - template: ../variables/sonarqube.yml
+    jobs:
+      # ---------- Tier 1: fast feedback on every push ----------
+      - ${{ if parameters.enableSecrets }}:
+          - template: ../jobs/secrets-gitleaks.yml
+            parameters:
+              agentPool: ${{ parameters.agentPool }}
+
+      - ${{ if parameters.enableSemgrep }}:
+          - template: ../jobs/sast-semgrep.yml
+            parameters:
+              agentPool: ${{ parameters.agentPool }}
+              config: 'p/secrets p/ci'   # Tier 1 ruleset: secrets + CI safety only
+
+      - ${{ if parameters.enableCheckov }}:
+          - template: ../jobs/iac-checkov.yml
+            parameters:
+              agentPool: ${{ parameters.agentPool }}
+              tier: tier1
+              frameworks: 'secrets,dockerfile'   # Tier 1: cheapest IaC subset
+
+      # ---------- Tier 2: full battery, only on PR + main/develop/release/* ----------
+      - ${{ if parameters.enableSemgrep }}:
+          - job: sast_semgrep_full
+            displayName: 'SAST (Semgrep full ruleset) [Tier 2]'
+            condition: and(succeeded(), eq(variables.tier2, 'True'))
+            pool:
+              name: ${{ parameters.agentPool.name }}
+              demands:
+                - ImageOverride -equals ${{ parameters.agentPool.linuxImage }}
+            steps:
+              - template: ../steps/checkout-sources.yml
+              - template: ../steps/install-tools.yml
+                parameters:
+                  tools: [semgrep]
+              - bash: |
+                  set +e
+                  mkdir -p "$(SARIF_DIR)"
+                  cd "$(Build.SourcesDirectory)/self"
+                  semgrep scan \
+                    --config="p/owasp-top-ten p/security-audit p/cwe-top-25" \
+                    --sarif --sarif-output="$(SARIF_DIR)/semgrep-full.sarif" \
+                    --metrics=off --error
+                displayName: 'Run Semgrep (full ruleset)'
+              - template: ../steps/publish-sarif.yml
+                parameters:
+                  scannerName: semgrep-full
+                  sarifPath: '$(SARIF_DIR)/semgrep-full.sarif'
+              - template: ../steps/severity-gate.yml
+                parameters:
+                  scannerName: semgrep-full
+                  sarifPath: '$(SARIF_DIR)/semgrep-full.sarif'
+                  failLevel: '$(SEVERITY_FAIL_LEVEL)'
+
+      - ${{ if parameters.enableCheckov }}:
+          - job: iac_checkov_full
+            displayName: 'IaC scan (Checkov, all frameworks) [Tier 2]'
+            condition: and(succeeded(), eq(variables.tier2, 'True'))
+            pool:
+              name: ${{ parameters.agentPool.name }}
+              demands:
+                - ImageOverride -equals ${{ parameters.agentPool.linuxImage }}
+            steps:
+              - template: ../steps/checkout-sources.yml
+              - template: ../steps/install-tools.yml
+                parameters:
+                  tools: [checkov]
+              - bash: |
+                  set +e
+                  mkdir -p "$(SARIF_DIR)"
+                  checkov \
+                    --directory "$(Build.SourcesDirectory)/self" \
+                    --framework terraform,bicep,arm,kubernetes,dockerfile,github_actions,secrets \
+                    --external-checks-dir "$(Build.SourcesDirectory)/templates/policies/checkov-custom" \
+                    --output sarif --output-file-path "$(SARIF_DIR)" \
+                    --soft-fail-on LOW,MEDIUM --quiet
+                  mv "$(SARIF_DIR)/results_sarif.sarif" "$(SARIF_DIR)/checkov-full.sarif" 2>/dev/null || true
+                displayName: 'Run Checkov (full frameworks)'
+              - template: ../steps/publish-sarif.yml
+                parameters:
+                  scannerName: checkov-full
+                  sarifPath: '$(SARIF_DIR)/checkov-full.sarif'
+              - template: ../steps/severity-gate.yml
+                parameters:
+                  scannerName: checkov-full
+                  sarifPath: '$(SARIF_DIR)/checkov-full.sarif'
+                  failLevel: '$(SEVERITY_FAIL_LEVEL)'
+                  failOnFixedOnly: false
+
+      - ${{ if and(parameters.enableTfsec, eq(parameters.stack, 'terraform')) }}:
+          - template: ../jobs/iac-tfsec.yml
+            parameters:
+              agentPool: ${{ parameters.agentPool }}
+
+      - ${{ if parameters.enableTrivyFs }}:
+          - template: ../jobs/sca-trivy.yml
+            parameters:
+              agentPool: ${{ parameters.agentPool }}
+
+      - ${{ if parameters.enableDependencyCheck }}:
+          - template: ../jobs/sca-dependency-check.yml
+            parameters:
+              agentPool: ${{ parameters.agentPool }}
+              projectName: ${{ parameters.projectName }}
+
+      - ${{ if and(parameters.enableSonar, ne(parameters.stack, 'terraform')) }}:
+          - template: ../jobs/sast-sonarqube.yml
+            parameters:
+              agentPool: ${{ parameters.agentPool }}
+              stack: ${{ parameters.stack }}
+              sonarProjectKey: ${{ parameters.sonarProjectKey }}
+              sonarProjectName: ${{ parameters.sonarProjectName }}
+              buildCommand: ${{ parameters.buildCommand }}
+              testCommand: ${{ parameters.testCommand }}
+              coverageReportPaths: ${{ parameters.coverageReportPaths }}
+
+      # ---------- Aggregator (always runs, summarises whatever Tier ran) ----------
+      - job: aggregate_reports
+        displayName: 'Aggregate SARIF + summary'
+        dependsOn:
+          - ${{ if parameters.enableSecrets }}: secrets_gitleaks
+          - ${{ if parameters.enableSemgrep }}: sast_semgrep
+          - ${{ if parameters.enableSemgrep }}: sast_semgrep_full
+          - ${{ if parameters.enableCheckov }}: iac_checkov
+          - ${{ if parameters.enableCheckov }}: iac_checkov_full
+          - ${{ if parameters.enableTrivyFs }}: sca_trivy
+          - ${{ if parameters.enableDependencyCheck }}: sca_dependency_check
+          - ${{ if and(parameters.enableSonar, ne(parameters.stack, 'terraform')) }}: sast_sonarqube
+        condition: succeededOrFailed()
+        pool:
+          name: ${{ parameters.agentPool.name }}
+          demands:
+            - ImageOverride -equals ${{ parameters.agentPool.linuxImage }}
+        steps:
+          - template: ../steps/checkout-sources.yml
+          - download: current
+            patterns: 'sarif-*/**'
+            displayName: 'Download SARIF artifacts'
+          - bash: |
+              set -e
+              mkdir -p "$(SARIF_DIR)"
+              find "$(Pipeline.Workspace)" -name '*.sarif' -exec cp {} "$(SARIF_DIR)/" \;
+              echo "Tier of this run: tier2=$(tier2)"
+              python3 "$(Build.SourcesDirectory)/templates/scripts/summarize-sarif.py" "$(SARIF_DIR)" > "$(Build.ArtifactStagingDirectory)/security-summary.md"
+              cat "$(Build.ArtifactStagingDirectory)/security-summary.md"
+            displayName: 'Generate security summary'
+
+          - task: MicrosoftSecurityDevOps@1
+            displayName: 'Forward SARIF to Defender for DevOps'
+            condition: always()
+            inputs:
+              categories: 'IaC,containers,secrets,code'
+              artifactName: 'CodeAnalysisLogs'
+              publish: true
+            continueOnError: true
+
+          - publish: '$(Build.ArtifactStagingDirectory)'
+            artifact: 'security-bundle-$(Build.BuildId)'
+            displayName: 'Publish bundle (SARIF + summary)'

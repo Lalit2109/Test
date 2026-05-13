@@ -1,0 +1,98 @@
+parameters:
+  - name: agentPool
+    type: object
+  - name: os
+    type: string
+    default: 'linux'
+    values: [linux, windows]
+  - name: stack
+    type: string
+    values: [dotnet, node, java, react, generic]
+  - name: sonarProjectKey
+    type: string
+  - name: sonarProjectName
+    type: string
+    default: ''
+  - name: buildCommand
+    type: string
+    default: ''
+  - name: testCommand
+    type: string
+    default: ''
+  - name: coverageReportPaths
+    type: string
+    default: ''
+  - name: sourcePath
+    type: string
+    default: 'self'
+
+jobs:
+  - job: sast_sonarqube
+    displayName: 'SAST (SonarQube) + Quality Gate [Tier 2]'
+    pool:
+      name: ${{ parameters.agentPool.name }}
+      demands:
+        - ${{ if eq(parameters.os, 'linux') }}:
+          - ImageOverride -equals ${{ parameters.agentPool.linuxImage }}
+        - ${{ if eq(parameters.os, 'windows') }}:
+          - ImageOverride -equals ${{ parameters.agentPool.windowsImage }}
+    variables:
+      SONAR_PROJECT_NAME: ${{ coalesce(parameters.sonarProjectName, parameters.sonarProjectKey) }}
+    steps:
+      - template: ../steps/checkout-sources.yml
+
+      - ${{ if eq(parameters.stack, 'dotnet') }}:
+          - task: SonarQubePrepare@7
+            displayName: 'SonarQube: Prepare (dotnet)'
+            inputs:
+              SonarQube: '$(SONAR_SERVICE_CONNECTION)'
+              scannerMode: 'dotnet'
+              projectKey: '${{ parameters.sonarProjectKey }}'
+              projectName: '$(SONAR_PROJECT_NAME)'
+              extraProperties: |
+                sonar.qualitygate.wait=$(SONAR_QUALITY_GATE_WAIT)
+                sonar.qualitygate.timeout=$(SONAR_QUALITY_GATE_TIMEOUT)
+                sonar.sourceEncoding=UTF-8
+                sonar.scm.provider=git
+                ${{ if ne(parameters.coverageReportPaths, '') }}:
+                  sonar.cs.opencover.reportsPaths=${{ parameters.coverageReportPaths }}
+
+      - ${{ if ne(parameters.stack, 'dotnet') }}:
+          - task: SonarQubePrepare@7
+            displayName: 'SonarQube: Prepare (cli)'
+            inputs:
+              SonarQube: '$(SONAR_SERVICE_CONNECTION)'
+              scannerMode: 'cli'
+              configMode: 'manual'
+              cliProjectKey: '${{ parameters.sonarProjectKey }}'
+              cliProjectName: '$(SONAR_PROJECT_NAME)'
+              cliSources: '$(Build.SourcesDirectory)/${{ parameters.sourcePath }}'
+              extraProperties: |
+                sonar.qualitygate.wait=$(SONAR_QUALITY_GATE_WAIT)
+                sonar.qualitygate.timeout=$(SONAR_QUALITY_GATE_TIMEOUT)
+                sonar.sourceEncoding=UTF-8
+                sonar.scm.provider=git
+                ${{ if ne(parameters.coverageReportPaths, '') }}:
+                  sonar.coverage.reportPaths=${{ parameters.coverageReportPaths }}
+
+      - ${{ if ne(parameters.buildCommand, '') }}:
+          - bash: |
+              set -e
+              cd "$(Build.SourcesDirectory)/${{ parameters.sourcePath }}"
+              ${{ parameters.buildCommand }}
+            displayName: 'Build for analysis'
+
+      - ${{ if ne(parameters.testCommand, '') }}:
+          - bash: |
+              set -e
+              cd "$(Build.SourcesDirectory)/${{ parameters.sourcePath }}"
+              ${{ parameters.testCommand }}
+            displayName: 'Tests with coverage'
+
+      - task: SonarQubeAnalyze@7
+        displayName: 'SonarQube: Run analysis'
+
+      - task: SonarQubePublish@7
+        displayName: 'SonarQube: Publish + wait on quality gate'
+        inputs:
+          pollingTimeoutSec: '$(SONAR_QUALITY_GATE_TIMEOUT)'

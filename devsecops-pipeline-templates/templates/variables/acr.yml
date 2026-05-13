@@ -1,0 +1,6 @@
+variables:
+  ACR_NAME: 'platformacr'
+  ACR_LOGIN_SERVER: 'platformacr.azurecr.io'
+  ACR_SERVICE_CONNECTION: 'acr-platform'
+  COSIGN_KEY_VAULT: 'kv-platform-signing'
+  COSIGN_KEY_NAME: 'cosign-prod'

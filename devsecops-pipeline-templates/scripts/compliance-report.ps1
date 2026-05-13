@@ -1,0 +1,124 @@
+<#
+.SYNOPSIS
+  Weekly DevSecOps compliance report across all Azure DevOps repos.
+
+.DESCRIPTION
+  For every repo in the org this script reports:
+    - Whether `azure-pipelines.yml` exists at the root.
+    - Whether it `extends` from Platform/devsecops-pipeline-templates.
+    - Which `refs/tags/vN` it pins (or non-compliant `refs/heads/*`).
+    - Whether a build-validation branch policy is in place on the default branch.
+    - Whether the latest run on the default branch is green/red/none.
+    - Whether `.security/suppressions.yml` exists, and how many entries it carries.
+
+  Output: CSV + a markdown summary. Optionally posts the summary to Teams via webhook.
+
+.PARAMETER OrgUrl
+.PARAMETER OutCsv
+  Defaults to compliance-report-YYYY-MM-DD.csv
+.PARAMETER TeamsWebhook
+  Optional Teams Incoming Webhook URL.
+#>
+
+[CmdletBinding()]
+param(
+  [Parameter(Mandatory)] [string] $OrgUrl,
+  [string] $OutCsv = ("compliance-report-{0}.csv" -f (Get-Date -Format 'yyyy-MM-dd')),
+  [string] $TeamsWebhook,
+  [string] $RequiredTemplateRef = 'refs/tags/v1'
+)
+
+$ErrorActionPreference = 'Stop'
+$pat = $env:AZURE_DEVOPS_EXT_PAT
+if (-not $pat) { throw 'AZURE_DEVOPS_EXT_PAT must be set' }
+$auth = [Convert]::ToBase64String([Text.Encoding]::ASCII.GetBytes(":$pat"))
+$headers = @{ Authorization = "Basic $auth" }
+
+function Get-Ado { param($Url) Invoke-RestMethod -Method GET -Uri $Url -Headers $headers }
+
+function Get-FileText {
+  param($Project, $RepoId, $Branch, $Path)
+  try {
+    $url = "$OrgUrl/$Project/_apis/git/repositories/$RepoId/items?path=$Path&versionDescriptor.version=$Branch&includeContent=true&api-version=7.1"
+    (Get-Ado $url).content
+  } catch { $null }
+}
+
+$projects = (Get-Ado "$OrgUrl/_apis/projects?api-version=7.1").value
+$rows = New-Object System.Collections.Generic.List[object]
+$totalRepos = 0
+
+foreach ($p in $projects) {
+  Write-Host "Project: $($p.name)" -ForegroundColor Cyan
+  $repos = (Get-Ado "$OrgUrl/$($p.name)/_apis/git/repositories?api-version=7.1").value
+  foreach ($r in $repos) {
+    $totalRepos++
+    $branch = ($r.defaultBranch -replace '^refs/heads/','')
+    if (-not $branch) { $branch = 'main' }
+    $yaml = Get-FileText $p.name $r.id $branch '/azure-pipelines.yml'
+
+    $hasPipeline = [bool]$yaml
+    $extendsTemplate = $false; $pinnedRef = ''; $stack = ''
+    if ($hasPipeline) {
+      if ($yaml -match 'name:\s*Platform/devsecops-pipeline-templates') { $extendsTemplate = $true }
+      if ($yaml -match 'ref:\s*(refs/(tags|heads)/[A-Za-z0-9._/-]+)') { $pinnedRef = $Matches[1] }
+      if ($yaml -match 'pipelines/(dotnet|node|java|react|terraform|generic)\.yml') { $stack = $Matches[1] }
+    }
+
+    $suppressions = Get-FileText $p.name $r.id $branch '/.security/suppressions.yml'
+    $supprCount = if ($suppressions) { ([regex]::Matches($suppressions, '(?m)^\s*-\s')).Count } else { 0 }
+
+    $policies = (Get-Ado "$OrgUrl/$($p.name)/_apis/policy/configurations?repositoryId=$($r.id)&api-version=7.1").value
+    $buildPolicy = $policies | Where-Object { $_.type.displayName -eq 'Build' -and $_.settings.scope.refName -contains "refs/heads/$branch" } | Select-Object -First 1
+
+    $latestRun = $null
+    if ($buildPolicy) {
+      try {
+        $latestRun = (Get-Ado "$OrgUrl/$($p.name)/_apis/build/builds?definitions=$($buildPolicy.settings.buildDefinitionId)&branchName=refs/heads/$branch&`$top=1&api-version=7.1").value | Select-Object -First 1
+      } catch {}
+    }
+
+    $compliantRef = ($pinnedRef -eq $RequiredTemplateRef)
+    $status = if (-not $hasPipeline) { 'no-pipeline' }
+              elseif (-not $extendsTemplate) { 'pipeline-not-extending' }
+              elseif (-not $compliantRef)    { 'wrong-template-ref' }
+              elseif (-not $buildPolicy)     { 'no-branch-policy' }
+              elseif ($latestRun -and $latestRun.result -ne 'succeeded') { 'last-build-failing' }
+              else { 'compliant' }
+
+    $rows.Add([PSCustomObject]@{
+      project           = $p.name
+      repo              = $r.name
+      defaultBranch     = $branch
+      hasPipeline       = $hasPipeline
+      extendsTemplate   = $extendsTemplate
+      pinnedRef         = $pinnedRef
+      compliantRef      = $compliantRef
+      stack             = $stack
+      hasBuildPolicy    = [bool]$buildPolicy
+      lastBuildResult   = $latestRun.result
+      lastBuildFinished = $latestRun.finishTime
+      suppressionsCount = $supprCount
+      status            = $status
+    })
+  }
+}
+
+$rows | Export-Csv -NoTypeInformation -Path $OutCsv
+Write-Host "Wrote $OutCsv ($totalRepos repos)" -ForegroundColor Green
+
+$summary = $rows | Group-Object status | Sort-Object Count -Descending
+$mdLines = @("# DevSecOps compliance — $(Get-Date -Format 'yyyy-MM-dd')","","| Status | Count | % |","|---|---:|---:|")
+foreach ($g in $summary) {
+  $pct = "{0:N1}" -f ($g.Count / $totalRepos * 100)
+  $mdLines += "| $($g.Name) | $($g.Count) | $pct |"
+}
+$md = $mdLines -join "`n"
+Write-Host ""
+Write-Host $md
+
+if ($TeamsWebhook) {
+  $body = @{ text = $md } | ConvertTo-Json
+  Invoke-RestMethod -Uri $TeamsWebhook -Method POST -Body $body -ContentType 'application/json' | Out-Null
+  Write-Host "Posted to Teams." -ForegroundColor Green
+}

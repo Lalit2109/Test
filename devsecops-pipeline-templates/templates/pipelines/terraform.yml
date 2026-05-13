@@ -1,0 +1,126 @@
+parameters:
+  - name: agentPool
+    type: object
+    default:
+      name: 'managed-devops-pool'
+      linuxImage: 'ubuntu-22.04'
+      windowsImage: 'windows-2025'
+  - name: projectName
+    type: string
+  - name: terraformVersion
+    type: string
+    default: '1.9.8'
+  - name: workingDirectory
+    type: string
+    default: 'self/infra'
+  - name: backendServiceConnection
+    type: string
+    default: ''
+  - name: deployEnvironment
+    type: string
+    default: 'dev'
+
+variables:
+  - template: ../variables/common.yml
+
+resources:
+  repositories:
+    - repository: templates
+      type: git
+      name: Platform/devsecops-pipeline-templates
+      ref: refs/tags/v1
+
+trigger:
+  batch: true
+  branches:
+    include: ['*']
+  paths:
+    exclude:
+      - docs/**
+      - '**/*.md'
+      - '**/CODEOWNERS'
+
+pr:
+  branches:
+    include: [main, develop]
+  paths:
+    exclude:
+      - docs/**
+      - '**/*.md'
+
+stages:
+  - template: ../stages/security-scan.yml
+    parameters:
+      agentPool: ${{ parameters.agentPool }}
+      stack: terraform
+      projectName: ${{ parameters.projectName }}
+      sonarProjectKey: ${{ parameters.projectName }}
+      enableSonar: false
+      enableSemgrep: false
+      enableDependencyCheck: false
+      enableTfsec: true
+
+  - stage: TerraformPlan
+    displayName: 'Terraform plan [Tier 2]'
+    dependsOn: [SecurityScan]
+    condition: and(succeeded(), eq(variables.tier2, 'True'))
+    jobs:
+      - job: plan
+        pool:
+          name: ${{ parameters.agentPool.name }}
+          demands:
+            - ImageOverride -equals ${{ parameters.agentPool.linuxImage }}
+        steps:
+          - template: ../steps/checkout-sources.yml
+
+          - task: TerraformInstaller@1
+            inputs:
+              terraformVersion: ${{ parameters.terraformVersion }}
+
+          - task: AzureCLI@2
+            displayName: 'Terraform init + plan'
+            inputs:
+              azureSubscription: ${{ parameters.backendServiceConnection }}
+              scriptType: bash
+              scriptLocation: inlineScript
+              inlineScript: |
+                set -e
+                cd "$(Build.SourcesDirectory)/${{ parameters.workingDirectory }}"
+                terraform init -input=false
+                terraform fmt -check -recursive
+                terraform validate
+                terraform plan -input=false -out=tfplan -detailed-exitcode || rc=$?
+                if [ "${rc:-0}" = "1" ]; then exit 1; fi
+                terraform show -json tfplan > tfplan.json
+
+          - publish: '$(Build.SourcesDirectory)/${{ parameters.workingDirectory }}/tfplan'
+            artifact: 'tfplan-$(Build.BuildId)'
+
+  - stage: TerraformApply
+    displayName: 'Terraform apply (${{ parameters.deployEnvironment }}) [Tier 2]'
+    dependsOn: [TerraformPlan]
+    condition: and(succeeded(), eq(variables.tier2, 'True'), eq(variables['Build.SourceBranch'], 'refs/heads/main'))
+    jobs:
+      - deployment: apply
+        pool:
+          name: ${{ parameters.agentPool.name }}
+          demands:
+            - ImageOverride -equals ${{ parameters.agentPool.linuxImage }}
+        environment: '${{ parameters.deployEnvironment }}'
+        strategy:
+          runOnce:
+            deploy:
+              steps:
+                - download: current
+                  artifact: 'tfplan-$(Build.BuildId)'
+                - task: TerraformInstaller@1
+                  inputs:
+                    terraformVersion: ${{ parameters.terraformVersion }}
+                - task: AzureCLI@2
+                  inputs:
+                    azureSubscription: ${{ parameters.backendServiceConnection }}
+                    scriptType: bash
+                    scriptLocation: inlineScript
+                    inlineScript: |
+                      cd "$(Pipeline.Workspace)/tfplan-$(Build.BuildId)"
+                      terraform apply -input=false -auto-approve tfplan

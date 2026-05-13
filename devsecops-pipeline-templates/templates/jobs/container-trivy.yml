@@ -1,0 +1,66 @@
+parameters:
+  - name: agentPool
+    type: object
+  - name: os
+    type: string
+    default: 'linux'
+    values: [linux, windows]
+  - name: imageRef
+    type: string
+  - name: warnOnly
+    type: boolean
+    default: false
+
+jobs:
+  - job: container_trivy
+    displayName: 'Container scan (Trivy image) [Tier 2]'
+    pool:
+      name: ${{ parameters.agentPool.name }}
+      demands:
+        - ${{ if eq(parameters.os, 'linux') }}:
+          - ImageOverride -equals ${{ parameters.agentPool.linuxImage }}
+        - ${{ if eq(parameters.os, 'windows') }}:
+          - ImageOverride -equals ${{ parameters.agentPool.windowsImage }}
+    steps:
+      - template: ../steps/checkout-sources.yml
+
+      - template: ../steps/install-tools.yml
+        parameters:
+          tools: [trivy]
+
+      - task: AzureCLI@2
+        displayName: 'ACR login'
+        inputs:
+          azureSubscription: '$(ACR_SERVICE_CONNECTION)'
+          scriptType: bash
+          scriptLocation: inlineScript
+          inlineScript: az acr login --name $(ACR_NAME)
+
+      - bash: |
+          set -e
+          mkdir -p "$(SARIF_DIR)" "$(REPORT_DIR)"
+          trivy image \
+            --severity HIGH,CRITICAL \
+            --ignore-unfixed=$(FAIL_ON_FIXED_ONLY) \
+            --format sarif \
+            --output "$(SARIF_DIR)/trivy-image.sarif" \
+            "${{ parameters.imageRef }}"
+          trivy image \
+            --severity HIGH,CRITICAL \
+            --ignore-unfixed=$(FAIL_ON_FIXED_ONLY) \
+            --format json \
+            --output "$(REPORT_DIR)/trivy-image.json" \
+            "${{ parameters.imageRef }}"
+        displayName: 'Run Trivy image scan'
+
+      - template: ../steps/publish-sarif.yml
+        parameters:
+          scannerName: trivy-image
+          sarifPath: '$(SARIF_DIR)/trivy-image.sarif'
+
+      - template: ../steps/severity-gate.yml
+        parameters:
+          scannerName: trivy-image
+          sarifPath: '$(SARIF_DIR)/trivy-image.sarif'
+          failLevel: '$(SEVERITY_FAIL_LEVEL)'
+          warnOnly: ${{ parameters.warnOnly }}
