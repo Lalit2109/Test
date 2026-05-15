@@ -5,6 +5,9 @@ parameters:
       name: 'managed-devops-pool'
       linuxImage: 'ubuntu-22.04'
       windowsImage: 'windows-2025'
+  - name: sourcePath
+    type: string
+    default: '.'
   - name: projectName
     type: string
   - name: sonarProjectKey
@@ -58,13 +61,6 @@ variables:
     ${{ else }}:
       value: '**/build/reports/jacoco/test/jacocoTestReport.xml'
 
-resources:
-  repositories:
-    - repository: templates
-      type: git
-      name: Platform/devsecops-pipeline-templates
-      ref: refs/tags/v1
-
 trigger:
   batch: true
   branches:
@@ -87,6 +83,7 @@ stages:
   - template: ../stages/security-scan.yml
     parameters:
       agentPool: ${{ parameters.agentPool }}
+      sourcePath: ${{ parameters.sourcePath }}
       stack: java
       projectName: ${{ parameters.projectName }}
       sonarProjectKey: ${{ parameters.sonarProjectKey }}
@@ -99,15 +96,16 @@ stages:
       - template: ../stages/container-and-sbom.yml
         parameters:
           agentPool: ${{ parameters.agentPool }}
+          sourcePath: ${{ parameters.sourcePath }}
           dockerImageName: ${{ parameters.dockerImageName }}
           dockerfile: ${{ parameters.dockerfile }}
 
   - stage: Deploy
-    displayName: 'Deploy to ${{ parameters.deployEnvironment }} [Tier 2]'
+    displayName: 'Deploy to ${{ parameters.deployEnvironment }} [full]'
     dependsOn:
       - SecurityScan
       - ${{ if ne(parameters.dockerImageName, '') }}: ContainerBuildScan
-    condition: and(succeeded(), eq(variables.tier2, 'True'), eq(variables['Build.SourceBranch'], 'refs/heads/main'))
+    condition: and(succeeded(), eq(variables.runFullSecurityScan, 'True'), eq(variables['Build.SourceBranch'], 'refs/heads/main'))
     jobs:
       - deployment: deploy
         pool:

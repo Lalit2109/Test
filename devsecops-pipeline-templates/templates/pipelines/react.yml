@@ -5,6 +5,9 @@ parameters:
       name: 'managed-devops-pool'
       linuxImage: 'ubuntu-22.04'
       windowsImage: 'windows-2025'
+  - name: sourcePath
+    type: string
+    default: '.'
   - name: projectName
     type: string
   - name: sonarProjectKey
@@ -41,6 +44,7 @@ extends:
   template: node.yml
   parameters:
     agentPool: ${{ parameters.agentPool }}
+    sourcePath: ${{ parameters.sourcePath }}
     projectName: ${{ parameters.projectName }}
     sonarProjectKey: ${{ parameters.sonarProjectKey }}
     sonarProjectName: ${{ parameters.sonarProjectName }}

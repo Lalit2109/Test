@@ -17,7 +17,7 @@ parameters:
 
 jobs:
   - job: dast_zap
-    displayName: 'DAST (OWASP ZAP ${{ parameters.scanType }}) [Tier 2]'
+    displayName: 'DAST (OWASP ZAP ${{ parameters.scanType }}) [full]'
     pool:
       name: ${{ parameters.agentPool.name }}
       demands:
@@ -41,7 +41,7 @@ jobs:
             -I
           rc=$?
 
-          python3 "$(Build.SourcesDirectory)/templates/scripts/zap-to-sarif.py" \
+          python3 "$(SCRIPTS_DIR)/zap-to-sarif.py" \
             "$(REPORT_DIR)/zap/zap-report.json" \
             "$(SARIF_DIR)/zap.sarif" || true
           exit $rc
@@ -60,6 +60,7 @@ jobs:
         parameters:
           scannerName: zap
           sarifPath: '$(SARIF_DIR)/zap.sarif'
+          sourcePath: '.'
           failLevel: '$(SEVERITY_FAIL_LEVEL)'
           failOnFixedOnly: false
           warnOnly: ${{ parameters.warnOnly }}

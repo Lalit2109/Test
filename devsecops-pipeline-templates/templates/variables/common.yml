@@ -7,7 +7,9 @@ variables:
   SEVERITY_FAIL_LEVEL: 'HIGH'
   FAIL_ON_FIXED_ONLY: 'true'
   SUPPRESSIONS_FILE: '.security/suppressions.yml'
+  SCRIPTS_DIR: '$(Build.SourcesDirectory)/scripts'
+  POLICIES_DIR: '$(Build.SourcesDirectory)/policies'
 
-  # tier2 = full battery. True for PR builds, pushes to main/develop/release/*.
-  # Tier-1-only jobs run unconditionally; Tier-2 jobs check this flag.
-  tier2: $[ or( eq(variables['Build.Reason'], 'PullRequest'), in(variables['Build.SourceBranch'], 'refs/heads/main', 'refs/heads/develop'), startsWith(variables['Build.SourceBranch'], 'refs/heads/release/') ) ]
+  # True on PRs and pushes to main/develop/release/* — runs the full security battery.
+  # False on feature-branch pushes — fast scans only (secrets, light SAST/IaC).
+  runFullSecurityScan: $[ or( eq(variables['Build.Reason'], 'PullRequest'), in(variables['Build.SourceBranch'], 'refs/heads/main', 'refs/heads/develop'), startsWith(variables['Build.SourceBranch'], 'refs/heads/release/') ) ]

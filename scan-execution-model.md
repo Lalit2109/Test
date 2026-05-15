@@ -62,24 +62,24 @@ Branch policy on `main` and `develop` enforces:
 
 See [policies/branch-policies/main.policy.json](../policies/branch-policies/main.policy.json) for the canonical schema. Applied automatically by `scripts/apply-branch-policy.ps1`.
 
-## Detection: how `tier2` is computed
+## Detection: how `runFullSecurityScan` is computed
 
-In [templates/variables/common.yml](../templates/variables/common.yml):
+In `templates/variables/common.yml`:
 
 ```yaml
-tier2: $[ or(
+runFullSecurityScan: $[ or(
   eq(variables['Build.Reason'], 'PullRequest'),
   in(variables['Build.SourceBranch'], 'refs/heads/main', 'refs/heads/develop'),
   startsWith(variables['Build.SourceBranch'], 'refs/heads/release/')
 ) ]
 ```
 
-So `tier2 = True` for: PR builds, plus pushes to `main`, `develop`, or `release/*`. Everything else gets Tier 1 only.
+So `runFullSecurityScan = True` for: PR builds, plus pushes to `main`, `develop`, or `release/*`. Everything else runs fast scans only.
 
-Tier 2 jobs check this at runtime:
+Full-scan jobs check this at runtime:
 
 ```yaml
-condition: and(succeeded(), eq(variables.tier2, 'True'))
+condition: and(succeeded(), eq(variables.runFullSecurityScan, 'True'))
 ```
 
 The compile-time `${{ if parameters.enableXxx }}` flags decide whether a job exists at all in the YAML (opt-in/opt-out per repo). The runtime `condition` decides whether an *existing* job actually runs (tier gating).

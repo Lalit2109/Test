@@ -9,14 +9,15 @@ parameters:
     type: string
   - name: sourcePath
     type: string
-    default: 'self'
+    default: '.'
   - name: warnOnly
     type: boolean
     default: false
 
 jobs:
   - job: sca_dependency_check
-    displayName: 'SCA (OWASP Dependency-Check) [Tier 2]'
+    displayName: 'SCA (OWASP Dependency-Check) [full]'
+    condition: and(succeeded(), eq(variables.runFullSecurityScan, 'True'))
     pool:
       name: ${{ parameters.agentPool.name }}
       demands:
@@ -42,7 +43,7 @@ jobs:
             --failOnCVSS 7 \
             --enableExperimental \
             --disableAssembly \
-            --suppression "$(Build.SourcesDirectory)/templates/policies/dc-suppressions.xml" || rc=$?
+            --suppression "$(POLICIES_DIR)/dc-suppressions.xml" || rc=$?
           cp "$(REPORT_DIR)/dependency-check/dependency-check-report.sarif" "$(SARIF_DIR)/dependency-check.sarif" 2>/dev/null || true
           exit ${rc:-0}
         displayName: 'Run OWASP Dependency-Check'
@@ -56,5 +57,6 @@ jobs:
         parameters:
           scannerName: dependency-check
           sarifPath: '$(SARIF_DIR)/dependency-check.sarif'
+          sourcePath: ${{ parameters.sourcePath }}
           failLevel: '$(SEVERITY_FAIL_LEVEL)'
           warnOnly: ${{ parameters.warnOnly }}

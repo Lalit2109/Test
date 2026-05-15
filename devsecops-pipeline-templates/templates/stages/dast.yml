@@ -15,9 +15,9 @@ parameters:
 
 stages:
   - stage: DAST
-    displayName: 'DAST (OWASP ZAP) [Tier 2]'
+    displayName: 'DAST (OWASP ZAP) [full]'
     dependsOn: ${{ parameters.dependsOn }}
-    condition: and(succeeded(), eq(variables.tier2, 'True'))
+    condition: and(succeeded(), eq(variables.runFullSecurityScan, 'True'))
     variables:
       - template: ../variables/common.yml
     jobs:

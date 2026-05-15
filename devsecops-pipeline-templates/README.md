@@ -1,22 +1,33 @@
 # devsecops-pipeline-templates
 
-Centralized Azure DevOps pipeline templates that bake SAST, SCA, secrets, IaC, container, SBOM and DAST scanning into every project pipeline across 350+ Azure Repos.
+Monorepo Azure DevOps pipeline templates: SAST, SCA, secrets, IaC, container, SBOM and DAST — one repo, local `extends`, no external template repository.
 
-## Quickstart for a consumer repo
+## Monorepo layout
 
-Drop this `azure-pipelines.yml` at the root of your repo:
+Push this folder as the **ADO repo root** (or place under a single org repo):
+
+```text
+repo-root/
+  templates/pipelines/    stack entry points
+  templates/stages/       security-scan, container, dast
+  templates/jobs/         per-scanner jobs
+  templates/steps/        checkout, install, severity-gate
+  scripts/                severity-gate.sh, bulk-onboard, …
+  policies/               SonarQube gate, Checkov custom rules
+  apps/                   optional: one folder per service
+    orders-api/
+      azure-pipelines.yml
+      .security/suppressions.yml
+```
+
+## Quickstart (app in `apps/my-service/`)
 
 ```yaml
-resources:
-  repositories:
-    - repository: templates
-      type: git
-      name: Platform/devsecops-pipeline-templates
-      ref: refs/tags/v1
-
+# apps/orders-api/azure-pipelines.yml
 extends:
-  template: templates/pipelines/dotnet.yml@templates
+  template: templates/pipelines/dotnet.yml
   parameters:
+    sourcePath: apps/orders-api
     projectName: orders-api
     sonarProjectKey: orders-api
     buildConfiguration: Release
@@ -24,38 +35,35 @@ extends:
     deployEnvironment: dev
 ```
 
-Replace `dotnet.yml` with `node.yml`, `java.yml`, `react.yml`, `terraform.yml`, or `generic.yml` as appropriate.
+**ADO:** New pipeline → select repo → YAML path = `apps/orders-api/azure-pipelines.yml`.
 
-## What runs in every pipeline
+If the app lives at repo root, set `sourcePath: .` and put `azure-pipelines.yml` at the root.
 
-| Layer | Tool | Default gate |
-|---|---|---|
-| Secrets | Gitleaks | Any finding fails |
-| SAST | SonarQube + Semgrep | Quality gate + HIGH/CRITICAL |
-| SCA | Trivy fs + OWASP DC | HIGH/CRITICAL with fix |
-| IaC | Checkov + tfsec | HIGH/CRITICAL |
-| Container | Trivy image | HIGH/CRITICAL with fix |
-| SBOM | Syft + cosign | Generate + sign |
-| DAST | OWASP ZAP baseline | Warn only |
+## Fast vs full scans (`runFullSecurityScan`)
 
-## Layout
+| Event | `runFullSecurityScan` | Scans |
+|--------|------------------------|--------|
+| Push to `feature/*` | `False` | Fast: Gitleaks, Semgrep (secrets/CI), Checkov (secrets/Dockerfile) |
+| PR to `main` / `develop` | `True` | Fast + full: SonarQube, Trivy, OWASP DC, full Semgrep/Checkov, container, … |
+| Push to `main` / `develop` / `release/*` | `True` | Same as PR |
 
-```
-templates/pipelines/   stack entry points (consumers extend these)
-templates/stages/      reusable stages (security-scan, build, test, deploy)
-templates/jobs/        atomic scanner jobs (one per tool)
-templates/steps/       reusable step blocks (install, publish SARIF)
-templates/variables/   shared var groups
-scripts/               bulk-onboard, severity-gate, compliance-report
-policies/              SonarQube quality gate, branch policy JSON, Checkov rules
-infra/sonarqube/       Bicep IaC to provision SonarQube
-docs/                  adoption, exceptions, tuning, runbooks
+See [docs/scan-execution-model.md](docs/scan-execution-model.md) (or repo-root copy if mirrored).
+
+## Managed DevOps Pool
+
+Set once in each stack pipeline default `agentPool` block:
+
+```yaml
+agentPool:
+  name: 'your-managed-pool-name'
+  linuxImage: 'ubuntu-22.04'
+  windowsImage: 'windows-2025'
 ```
 
-## Versioning
+## Self-CI
 
-Semver tags (`v1`, `v1.1`, `v2`). Consumers MUST pin to a tag (`refs/tags/v1`), never `refs/heads/main`. Enforced by the PR check in `.github/workflows/check-consumer-pins.yml` and the ADO equivalent in `templates/pipelines/_self-check.yml`.
+Pipeline YAML path: `templates/pipelines/_self-ci.yml`
 
 ## Exceptions
 
-Each consumer repo may carry a `.security/suppressions.yml` to suppress specific findings. PRs touching that file require approval from the `Security` group. See [docs/exceptions.md](docs/exceptions.md).
+`.security/suppressions.yml` under each app folder (`sourcePath`). See [docs/exceptions.md](docs/exceptions.md).

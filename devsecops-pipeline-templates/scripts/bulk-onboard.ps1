@@ -100,7 +100,7 @@ function Get-PrecommitConfig {
 }
 
 function Build-ConsumerYaml {
-  param([string]$Stack, [string]$ProjectName, [string]$RepoName)
+  param([string]$Stack, [string]$ProjectName, [string]$RepoName, [string]$SourcePath = '.')
   $key = ($RepoName -replace '[^a-zA-Z0-9_-]','-').ToLower()
   $entry = "$Stack.yml"
   $extra = ''
@@ -108,7 +108,7 @@ function Build-ConsumerYaml {
     'terraform' {
       $extra = @"
     terraformVersion: '1.9.8'
-    workingDirectory: self/infra
+    workingDirectory: infra
 "@
     }
     default {
@@ -119,19 +119,13 @@ function Build-ConsumerYaml {
     }
   }
   return @"
-# Managed by Platform/devsecops-pipeline-templates ($TemplateVersion)
+# Managed by devsecops monorepo ($TemplateVersion)
 # Do NOT edit security stages here; override via parameters or `.security/suppressions.yml`.
 
-resources:
-  repositories:
-    - repository: templates
-      type: git
-      name: $TemplateProject/$TemplateRepoName
-      ref: refs/tags/$TemplateVersion
-
 extends:
-  template: templates/pipelines/$entry@templates
+  template: templates/pipelines/$entry
   parameters:
+    sourcePath: $SourcePath
     projectName: $key
 $extra
 "@

@@ -28,8 +28,9 @@ The template covers 90% of cases via parameters. Edit your `azure-pipelines.yml`
 
 ```yaml
 extends:
-  template: templates/pipelines/dotnet.yml@templates
+  template: templates/pipelines/dotnet.yml
   parameters:
+    sourcePath: apps/orders-api
     projectName: orders-api
     sonarProjectKey: orders-api
     buildConfiguration: Release
@@ -53,8 +54,9 @@ The template ships with a placeholder Deploy stage. Override it in your `azure-p
 
 ```yaml
 extends:
-  template: templates/pipelines/dotnet.yml@templates
+  template: templates/pipelines/dotnet.yml
   parameters:
+    sourcePath: apps/orders-api
     # ...
   stages:
     - stage: Deploy
@@ -90,4 +92,4 @@ extends:
 
 - Slack: `#platform-devsecops`
 - Office hours: Tuesdays 14:00 UTC
-- Open an issue on `Platform/devsecops-pipeline-templates` for template bugs or feature requests
+- Open an issue on the devsecops monorepo for template bugs or feature requests

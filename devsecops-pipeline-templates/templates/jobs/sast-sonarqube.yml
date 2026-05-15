@@ -24,11 +24,12 @@ parameters:
     default: ''
   - name: sourcePath
     type: string
-    default: 'self'
+    default: '.'
 
 jobs:
   - job: sast_sonarqube
-    displayName: 'SAST (SonarQube) + Quality Gate [Tier 2]'
+    displayName: 'SAST (SonarQube) + Quality Gate [full]'
+    condition: and(succeeded(), eq(variables.runFullSecurityScan, 'True'))
     pool:
       name: ${{ parameters.agentPool.name }}
       demands:

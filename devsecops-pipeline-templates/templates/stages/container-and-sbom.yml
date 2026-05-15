@@ -1,6 +1,9 @@
 parameters:
   - name: agentPool
     type: object
+  - name: sourcePath
+    type: string
+    default: '.'
   - name: dockerImageName
     type: string
   - name: dockerImageTag
@@ -18,9 +21,9 @@ parameters:
 
 stages:
   - stage: ContainerBuildScan
-    displayName: 'Container build, scan, SBOM, sign [Tier 2]'
+    displayName: 'Container build, scan, SBOM, sign [full]'
     dependsOn: ${{ parameters.dependsOn }}
-    condition: and(succeeded(), eq(variables.tier2, 'True'))
+    condition: and(succeeded(), eq(variables.runFullSecurityScan, 'True'))
     variables:
       - template: ../variables/common.yml
       - template: ../variables/acr.yml
@@ -44,7 +47,7 @@ stages:
 
           - bash: |
               set -e
-              cd "$(Build.SourcesDirectory)/self/${{ parameters.buildContext }}"
+              cd "$(Build.SourcesDirectory)/${{ parameters.sourcePath }}/${{ parameters.buildContext }}"
               IMG="$(ACR_LOGIN_SERVER)/${{ parameters.dockerImageName }}:${{ parameters.dockerImageTag }}"
               docker build -f "${{ parameters.dockerfile }}" -t "$IMG" .
               docker push "$IMG"

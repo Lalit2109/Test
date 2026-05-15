@@ -3,6 +3,9 @@ parameters:
     type: string
   - name: sarifPath
     type: string
+  - name: sourcePath
+    type: string
+    default: '.'
   - name: failLevel
     type: string
     default: 'HIGH'
@@ -16,12 +19,14 @@ parameters:
 steps:
   - bash: |
       set -euo pipefail
-      bash "$(Build.SourcesDirectory)/templates/scripts/severity-gate.sh" \
+      SRC_ROOT="$(Build.SourcesDirectory)/${{ parameters.sourcePath }}"
+      SRC_ROOT="${SRC_ROOT%/}"
+      bash "$(SCRIPTS_DIR)/severity-gate.sh" \
         --scanner "${{ parameters.scannerName }}" \
         --sarif "${{ parameters.sarifPath }}" \
         --fail-level "${{ parameters.failLevel }}" \
         --fail-on-fixed-only "${{ parameters.failOnFixedOnly }}" \
         --warn-only "${{ parameters.warnOnly }}" \
-        --suppressions "$(Build.SourcesDirectory)/self/$(SUPPRESSIONS_FILE)"
+        --suppressions "${SRC_ROOT}/$(SUPPRESSIONS_FILE)"
     displayName: 'Severity gate: ${{ parameters.scannerName }}'
     condition: always()

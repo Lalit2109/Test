@@ -5,6 +5,9 @@ parameters:
       name: 'managed-devops-pool'
       linuxImage: 'ubuntu-22.04'
       windowsImage: 'windows-2025'
+  - name: sourcePath
+    type: string
+    default: '.'
   - name: projectName
     type: string
   - name: terraformVersion
@@ -12,7 +15,7 @@ parameters:
     default: '1.9.8'
   - name: workingDirectory
     type: string
-    default: 'self/infra'
+    default: 'infra'
   - name: backendServiceConnection
     type: string
     default: ''
@@ -22,13 +25,6 @@ parameters:
 
 variables:
   - template: ../variables/common.yml
-
-resources:
-  repositories:
-    - repository: templates
-      type: git
-      name: Platform/devsecops-pipeline-templates
-      ref: refs/tags/v1
 
 trigger:
   batch: true
@@ -52,6 +48,7 @@ stages:
   - template: ../stages/security-scan.yml
     parameters:
       agentPool: ${{ parameters.agentPool }}
+      sourcePath: ${{ parameters.sourcePath }}
       stack: terraform
       projectName: ${{ parameters.projectName }}
       sonarProjectKey: ${{ parameters.projectName }}
@@ -61,9 +58,9 @@ stages:
       enableTfsec: true
 
   - stage: TerraformPlan
-    displayName: 'Terraform plan [Tier 2]'
+    displayName: 'Terraform plan [full]'
     dependsOn: [SecurityScan]
-    condition: and(succeeded(), eq(variables.tier2, 'True'))
+    condition: and(succeeded(), eq(variables.runFullSecurityScan, 'True'))
     jobs:
       - job: plan
         pool:
@@ -85,7 +82,7 @@ stages:
               scriptLocation: inlineScript
               inlineScript: |
                 set -e
-                cd "$(Build.SourcesDirectory)/${{ parameters.workingDirectory }}"
+                cd "$(Build.SourcesDirectory)/${{ parameters.sourcePath }}/${{ parameters.workingDirectory }}"
                 terraform init -input=false
                 terraform fmt -check -recursive
                 terraform validate
@@ -93,13 +90,13 @@ stages:
                 if [ "${rc:-0}" = "1" ]; then exit 1; fi
                 terraform show -json tfplan > tfplan.json
 
-          - publish: '$(Build.SourcesDirectory)/${{ parameters.workingDirectory }}/tfplan'
+          - publish: '$(Build.SourcesDirectory)/${{ parameters.sourcePath }}/${{ parameters.workingDirectory }}/tfplan'
             artifact: 'tfplan-$(Build.BuildId)'
 
   - stage: TerraformApply
-    displayName: 'Terraform apply (${{ parameters.deployEnvironment }}) [Tier 2]'
+    displayName: 'Terraform apply (${{ parameters.deployEnvironment }}) [full]'
     dependsOn: [TerraformPlan]
-    condition: and(succeeded(), eq(variables.tier2, 'True'), eq(variables['Build.SourceBranch'], 'refs/heads/main'))
+    condition: and(succeeded(), eq(variables.runFullSecurityScan, 'True'), eq(variables['Build.SourceBranch'], 'refs/heads/main'))
     jobs:
       - deployment: apply
         pool:

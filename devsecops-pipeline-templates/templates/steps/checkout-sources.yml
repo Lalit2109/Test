@@ -6,10 +6,4 @@ parameters:
 steps:
   - checkout: self
     fetchDepth: ${{ parameters.fetchDepth }}
-    path: 's/self'
-    displayName: 'Checkout consumer repo'
-
-  - checkout: templates
-    fetchDepth: 1
-    path: 's/templates'
-    displayName: 'Checkout devsecops templates'
+    displayName: 'Checkout repository (monorepo)'

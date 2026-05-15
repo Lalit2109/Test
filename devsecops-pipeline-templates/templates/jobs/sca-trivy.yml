@@ -7,14 +7,15 @@ parameters:
     values: [linux, windows]
   - name: sourcePath
     type: string
-    default: 'self'
+    default: '.'
   - name: warnOnly
     type: boolean
     default: false
 
 jobs:
   - job: sca_trivy
-    displayName: 'SCA (Trivy fs) [Tier 2]'
+    displayName: 'SCA (Trivy fs) [full]'
+    condition: and(succeeded(), eq(variables.runFullSecurityScan, 'True'))
     pool:
       name: ${{ parameters.agentPool.name }}
       demands:
@@ -57,5 +58,6 @@ jobs:
         parameters:
           scannerName: trivy-fs
           sarifPath: '$(SARIF_DIR)/trivy-fs.sarif'
+          sourcePath: ${{ parameters.sourcePath }}
           failLevel: '$(SEVERITY_FAIL_LEVEL)'
           warnOnly: ${{ parameters.warnOnly }}

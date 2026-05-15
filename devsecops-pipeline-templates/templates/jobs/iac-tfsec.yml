@@ -7,14 +7,15 @@ parameters:
     values: [linux, windows]
   - name: sourcePath
     type: string
-    default: 'self'
+    default: '.'
   - name: warnOnly
     type: boolean
     default: true
 
 jobs:
   - job: iac_tfsec
-    displayName: 'IaC scan (tfsec, second opinion) [Tier 2]'
+    displayName: 'IaC scan (tfsec) [full]'
+    condition: and(succeeded(), eq(variables.runFullSecurityScan, 'True'))
     pool:
       name: ${{ parameters.agentPool.name }}
       demands:
@@ -48,6 +49,7 @@ jobs:
         parameters:
           scannerName: tfsec
           sarifPath: '$(SARIF_DIR)/tfsec.sarif'
+          sourcePath: ${{ parameters.sourcePath }}
           failLevel: '$(SEVERITY_FAIL_LEVEL)'
           failOnFixedOnly: false
           warnOnly: ${{ parameters.warnOnly }}
