@@ -1,43 +1,53 @@
 # devsecops-pipeline-templates
 
-Monorepo Azure DevOps pipeline templates: SAST, SCA, secrets, IaC, container, SBOM and DAST — one repo, local `extends`, no external template repository.
+Central Azure DevOps pipeline platform: SAST, SCA, secrets, IaC, container, SBOM and DAST. **Application repos stay thin** — they only declare a template resource and `extends`; `scripts/` and `policies/` live here.
 
-## Monorepo layout
-
-Push this folder as the **ADO repo root** (or place under a single org repo):
+## Platform repo layout
 
 ```text
-repo-root/
-  templates/pipelines/    stack entry points
-  templates/stages/       security-scan, container, dast
-  templates/jobs/         per-scanner jobs
-  templates/steps/        checkout, install, severity-gate
-  scripts/                severity-gate.sh, bulk-onboard, …
-  policies/               SonarQube gate, Checkov custom rules
-  apps/                   optional: one folder per service
-    orders-api/
-      azure-pipelines.yml
-      .security/suppressions.yml
+devsecops-pipeline-templates/     # this repo (ADO: Platform/devsecops-pipeline-templates)
+  templates/pipelines/            stack entry points
+  templates/stages/               security-scan, container, dast
+  templates/jobs/                 per-scanner jobs
+  templates/steps/                checkout (self + platform), install, severity-gate
+  scripts/                        summarize-sarif.py, severity-gate.sh, bulk-onboard, …
+  policies/                       Checkov custom rules, Sonar gate config
+  docs/examples/                  thin consumer azure-pipelines.yml samples
 ```
 
-## Quickstart (app in `apps/my-service/`)
+## Consumer repo (350+ app repos)
+
+Each consumer needs only:
+
+```text
+my-terraform-repo/
+  azure-pipelines.yml       # ~20 lines — see docs/consumer-pipeline.md
+  infra/                    # or apps/… — scanned via sourcePath
+  .security/suppressions.yml
+```
+
+Example `azure-pipelines.yml`:
 
 ```yaml
-# apps/orders-api/azure-pipelines.yml
+resources:
+  repositories:
+    - repository: devsecops-templates
+      type: git
+      name: Platform/devsecops-pipeline-templates
+      ref: refs/tags/v1
+
 extends:
-  template: templates/pipelines/dotnet.yml
+  template: templates/pipelines/terraform.yml@devsecops-templates
   parameters:
-    sourcePath: apps/orders-api
-    projectName: orders-api
-    sonarProjectKey: orders-api
-    buildConfiguration: Release
-    dockerImageName: orders-api
-    deployEnvironment: dev
+    sourcePath: .
+    projectName: platform-network
 ```
 
-**ADO:** New pipeline → select repo → YAML path = `apps/orders-api/azure-pipelines.yml`.
+Jobs check out **your repo** (`self`) and **this platform repo** (`devsecops-templates` → `_platform/`) so `summarize-sarif.py` and `severity-gate.sh` are not copied per consumer.
 
-If the app lives at repo root, set `sourcePath: .` and put `azure-pipelines.yml` at the root.
+Full details: [docs/consumer-pipeline.md](docs/consumer-pipeline.md).
+
+**Business / stakeholder overview:** [docs/pipeline-flow-business-guide.md](docs/pipeline-flow-business-guide.md) · **[Word (.docx)](docs/pipeline-flow-business-guide.docx)** — flow diagrams, fast vs full scans, Terraform vs app paths, gates, and FAQ.
 
 ## Fast vs full scans (`runFullSecurityScan`)
 
@@ -46,8 +56,6 @@ If the app lives at repo root, set `sourcePath: .` and put `azure-pipelines.yml`
 | Push to `feature/*` | `False` | Fast: Gitleaks, Semgrep (secrets/CI), Checkov (secrets/Dockerfile) |
 | PR to `main` / `develop` | `True` | Fast + full: SonarQube, Trivy, OWASP DC, full Semgrep/Checkov, container, … |
 | Push to `main` / `develop` / `release/*` | `True` | Same as PR |
-
-See [docs/scan-execution-model.md](docs/scan-execution-model.md) (or repo-root copy if mirrored).
 
 ## Managed DevOps Pool
 
@@ -60,10 +68,20 @@ agentPool:
   windowsImage: 'windows-2025'
 ```
 
-## Self-CI
+## Self-CI (this repo)
 
-Pipeline YAML path: `templates/pipelines/_self-ci.yml`
+Pipeline YAML path: `templates/pipelines/_self-ci.yml` — validates templates and examples; uses local `scripts/` (no second repository checkout).
+
+## Bulk onboard
+
+```powershell
+$env:AZURE_DEVOPS_EXT_PAT = '<pat>'
+./scripts/bulk-onboard.ps1 -OrgUrl https://dev.azure.com/contoso -ReposCsv repos.csv `
+  -TemplateProject Platform -TemplateRepoName devsecops-pipeline-templates -TemplateVersion v1
+```
+
+Commits thin `azure-pipelines.yml` with `resources` + `extends@devsecops-templates`.
 
 ## Exceptions
 
-`.security/suppressions.yml` under each app folder (`sourcePath`). See [docs/exceptions.md](docs/exceptions.md).
+`.security/suppressions.yml` under each app folder (`sourcePath`). See [docs/exceptions.md](docs/exceptions.md) if present.

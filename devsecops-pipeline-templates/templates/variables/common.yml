@@ -7,8 +7,13 @@ variables:
   SEVERITY_FAIL_LEVEL: 'HIGH'
   FAIL_ON_FIXED_ONLY: 'true'
   SUPPRESSIONS_FILE: '.security/suppressions.yml'
-  SCRIPTS_DIR: '$(Build.SourcesDirectory)/scripts'
-  POLICIES_DIR: '$(Build.SourcesDirectory)/policies'
+  # Platform repo checkout path (see checkout-sources.yml). Consumer pipelines must declare
+  # resources.repositories alias devsecops-templates; see docs/consumer-pipeline.md.
+  PLATFORM_CHECKOUT_PATH: '_platform'
+  # path: on multi-repo checkout is under Pipeline.Workspace, not Build.SourcesDirectory (/s)
+  PLATFORM_DIR: '$(Pipeline.Workspace)/$(PLATFORM_CHECKOUT_PATH)'
+  SCRIPTS_DIR: '$(PLATFORM_DIR)/scripts'
+  POLICIES_DIR: '$(PLATFORM_DIR)/policies'
 
   # True on PRs and pushes to main/develop/release/* — runs the full security battery.
   # False on feature-branch pushes — fast scans only (secrets, light SAST/IaC).

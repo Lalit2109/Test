@@ -27,8 +27,15 @@ Plus a SonarQube quality gate: new code must hit 70% coverage, 0 new bugs/vulns,
 The template covers 90% of cases via parameters. Edit your `azure-pipelines.yml`:
 
 ```yaml
+resources:
+  repositories:
+    - repository: devsecops-templates
+      type: git
+      name: Platform/devsecops-pipeline-templates
+      ref: refs/tags/v1
+
 extends:
-  template: templates/pipelines/dotnet.yml
+  template: templates/pipelines/dotnet.yml@devsecops-templates
   parameters:
     sourcePath: apps/orders-api
     projectName: orders-api
@@ -39,6 +46,8 @@ extends:
     deployEnvironment: dev
     dastTargetUrl: 'https://dev.orders.example.com'
 ```
+
+You do **not** copy `scripts/` or `templates/` into your repo. The pipeline checks out the platform repo automatically (alias `devsecops-templates`).
 
 Supported overrides (full list in `templates/pipelines/<stack>.yml`):
 - `buildCommand`, `testCommand`, `coverageReportPaths`
@@ -92,4 +101,4 @@ extends:
 
 - Slack: `#platform-devsecops`
 - Office hours: Tuesdays 14:00 UTC
-- Open an issue on the devsecops monorepo for template bugs or feature requests
+- Open an issue on the `devsecops-pipeline-templates` platform repo for template bugs or feature requests

@@ -14,6 +14,11 @@ pr:
   branches:
     include: [main]
 
+variables:
+  PLATFORM_DIR: $(Build.SourcesDirectory)
+  SCRIPTS_DIR: $(Build.SourcesDirectory)/scripts
+  POLICIES_DIR: $(Build.SourcesDirectory)/policies
+
 pool:
   name: ${{ parameters.agentPool.name }}
   demands:
@@ -33,13 +38,21 @@ jobs:
 
       - bash: |
           set -e
-          echo "Checking that examples never reference external template repos..."
-          if grep -rnE 'repository:\s*templates|@templates|Platform/devsecops' docs/examples/; then
-            echo "##vso[task.logissue type=error]Examples must use monorepo local extends (templates/pipelines/*.yml), not @templates"
-            exit 1
-          fi
+          echo "Checking consumer examples use central template repo (devsecops-templates)..."
+          missing=0
+          for f in docs/examples/*.azure-pipelines.yml; do
+            if ! grep -q 'repository: devsecops-templates' "$f"; then
+              echo "##vso[task.logissue type=error]$f must declare resources.repositories devsecops-templates"
+              missing=1
+            fi
+            if ! grep -q '@devsecops-templates' "$f"; then
+              echo "##vso[task.logissue type=error]$f must extend templates via @devsecops-templates"
+              missing=1
+            fi
+          done
+          if [ "$missing" -ne 0 ]; then exit 1; fi
           echo "OK"
-        displayName: 'Enforce monorepo extends in examples'
+        displayName: 'Enforce thin consumer extends in examples'
 
       - bash: |
           set -e
@@ -49,6 +62,8 @@ jobs:
 
       - bash: |
           set -e
+          test -f scripts/summarize-sarif.py
+          test -f scripts/severity-gate.sh
           bash scripts/severity-gate.sh \
             --scanner self-test --sarif tests/sarif-sample.sarif \
             --fail-level CRITICAL --fail-on-fixed-only false

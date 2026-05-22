@@ -2,8 +2,35 @@ parameters:
   - name: fetchDepth
     type: number
     default: 0
+  - name: skipPlatformCheckout
+    type: boolean
+    default: false
+  - name: platformRepoResource
+    type: string
+    default: 'devsecops-templates'
+  - name: platformCheckoutPath
+    type: string
+    default: '_platform'
 
 steps:
   - checkout: self
     fetchDepth: ${{ parameters.fetchDepth }}
-    displayName: 'Checkout repository (monorepo)'
+    displayName: 'Checkout application repository'
+
+  - ${{ if not(parameters.skipPlatformCheckout) }}:
+      - checkout: ${{ parameters.platformRepoResource }}
+        path: ${{ parameters.platformCheckoutPath }}
+        fetchDepth: 1
+        displayName: 'Checkout platform templates (scripts, policies)'
+
+      - bash: |
+          set -e
+          root="$(Pipeline.Workspace)/${{ parameters.platformCheckoutPath }}"
+          for f in scripts/summarize-sarif.py scripts/severity-gate.sh policies; do
+            if [ ! -e "$root/$f" ]; then
+              echo "##vso[task.logissue type=error]Missing platform path $root/$f"
+              echo "Ensure azure-pipelines.yml declares resources.repositories alias '${{ parameters.platformRepoResource }}' pointing at devsecops-pipeline-templates (see docs/consumer-pipeline.md)."
+              exit 1
+            fi
+          done
+        displayName: 'Verify platform checkout'

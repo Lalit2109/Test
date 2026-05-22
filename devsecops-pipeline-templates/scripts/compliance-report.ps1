@@ -5,7 +5,7 @@
 .DESCRIPTION
   For every repo in the org this script reports:
     - Whether `azure-pipelines.yml` exists at the root.
-    - Whether it `extends` from local `templates/pipelines/*.yml` (monorepo).
+    - Whether it `extends` from `@devsecops-templates` (thin consumer).
     - Which `refs/tags/vN` it pins (or non-compliant `refs/heads/*`).
     - Whether a build-validation branch policy is in place on the default branch.
     - Whether the latest run on the default branch is green/red/none.
@@ -60,7 +60,7 @@ foreach ($p in $projects) {
     $hasPipeline = [bool]$yaml
     $extendsTemplate = $false; $pinnedRef = ''; $stack = ''
     if ($hasPipeline) {
-      if ($yaml -match 'extends:\s*\n\s*template:\s*templates/pipelines/') { $extendsTemplate = $true }
+      if ($yaml -match '@devsecops-templates' -and $yaml -match 'templates/pipelines/') { $extendsTemplate = $true }
       if ($yaml -match 'ref:\s*(refs/(tags|heads)/[A-Za-z0-9._/-]+)') { $pinnedRef = $Matches[1] }
       if ($yaml -match 'pipelines/(dotnet|node|java|react|terraform|generic)\.yml') { $stack = $Matches[1] }
     }

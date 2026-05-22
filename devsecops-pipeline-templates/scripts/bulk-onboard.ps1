@@ -118,12 +118,21 @@ function Build-ConsumerYaml {
 "@
     }
   }
+  $templateFullName = "$TemplateProject/$TemplateRepoName"
   return @"
-# Managed by devsecops monorepo ($TemplateVersion)
+# Managed by platform DevSecOps ($TemplateVersion)
 # Do NOT edit security stages here; override via parameters or `.security/suppressions.yml`.
+# Platform scripts/policies: $templateFullName (alias devsecops-templates)
+
+resources:
+  repositories:
+    - repository: devsecops-templates
+      type: git
+      name: $templateFullName
+      ref: refs/tags/$TemplateVersion
 
 extends:
-  template: templates/pipelines/$entry
+  template: templates/pipelines/$entry@devsecops-templates
   parameters:
     sourcePath: $SourcePath
     projectName: $key
