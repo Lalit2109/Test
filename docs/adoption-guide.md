@@ -10,9 +10,9 @@ Every PR and every push to `main` now runs:
 2. **SAST (SonarQube + Semgrep)** — code quality + OWASP Top-10 security rules.
 3. **SCA (Trivy + OWASP Dependency-Check)** — third-party dep vulns + license check.
 4. **IaC scan (Checkov + tfsec)** — Terraform / Bicep / ARM / K8s / Dockerfile.
-5. **Container scan (Trivy image)** — runs after your image is built and pushed.
-6. **SBOM (Syft) + signing (cosign)** — every image gets a CycloneDX SBOM and a cosign signature attached.
-7. **DAST (OWASP ZAP)** — baseline scan against your Dev URL, warn-only initially.
+5. **DAST (OWASP ZAP)** — baseline scan against your Dev URL, warn-only initially.
+
+(Container build/scan/SBOM/signing is disabled platform-wide — this org doesn't build or ship containers. See `templates/stages/container-and-sbom.yml` if that changes.)
 
 Plus a SonarQube quality gate: new code must hit 70% coverage, 0 new bugs/vulns, security hotspots reviewed.
 
@@ -39,10 +39,9 @@ extends:
   parameters:
     sourcePath: apps/orders-api
     projectName: orders-api
-    sonarProjectKey: orders-api
+    # sonarProjectKey omitted -- auto-derived from <ADO project>-<repo name>
     buildConfiguration: Release
     solution: 'src/Orders.sln'
-    dockerImageName: orders-api
     deployEnvironment: dev
     dastTargetUrl: 'https://dev.orders.example.com'
 ```
@@ -52,7 +51,7 @@ You do **not** copy `scripts/` or `templates/` into your repo. The pipeline chec
 Supported overrides (full list in `templates/pipelines/<stack>.yml`):
 - `buildCommand`, `testCommand`, `coverageReportPaths`
 - `enableSonar`, `enableSemgrep`, `enableDependencyCheck` (booleans)
-- `dockerImageName`, `dockerfile`, `deployEnvironment`
+- `sonarProjectKey` (optional -- auto-derived if omitted), `deployEnvironment`
 - `dastTargetUrl`
 
 You **cannot** disable secrets scanning, SCA, or IaC scanning at the consumer level. That requires a Security-team-approved policy change in the template repo.
@@ -69,7 +68,7 @@ extends:
     # ...
   stages:
     - stage: Deploy
-      dependsOn: [SecurityScan, ContainerBuildScan]
+      dependsOn: [SecurityScan]
       jobs:
         - deployment: deploy_dev
           environment: dev
@@ -81,7 +80,7 @@ extends:
                     inputs:
                       azureSubscription: az-dev
                       appName: orders-api-dev
-                      imageName: $(ACR_LOGIN_SERVER)/orders-api:$(Build.BuildId)
+                      package: '$(Pipeline.Workspace)/**/*.zip'
 ```
 
 (Note: stage-level overrides need template author guidance — for v1 this means raising an issue, v1.1 will support `${{ steps }}` injection points.)
@@ -95,7 +94,6 @@ extends:
 | `sast_sonarqube` (quality gate) | Coverage on new code below 70% | Add tests for new lines. |
 | `sca_trivy` / `sca_dependency_check` | Vulnerable transitive dep | Upgrade direct dep, or pin transitive. |
 | `iac_checkov` | Terraform/Bicep misconfig | Fix the resource; for unavoidable cases, add a Checkov skip-comment with a reason. |
-| `container_trivy` | Vulnerable base image | Bump base image tag. |
 
 ## Getting help
 

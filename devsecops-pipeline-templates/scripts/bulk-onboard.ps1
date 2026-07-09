@@ -10,7 +10,11 @@
     4. Commits `azure-pipelines.yml` (15-line extends) + `.security/suppressions.yml` placeholder.
     5. Opens a PR targeting default branch.
     6. Creates an ADO build pipeline pointed at the new YAML.
-    7. Applies branch policy (build validation + min reviewers + required status check).
+    7. Applies branch policy by delegating to apply-branch-policy.ps1 (build
+       validation + min reviewers + comment requirements + work item linking +
+       required `security/sonarqube` status check, and -- if -SecurityGroupId
+       is supplied -- the required-reviewer policy on suppressions/pipeline
+       changes too).
     8. Tags the repo with `devsecops-onboarded:vN`.
 
   State is appended to a CSV so reruns skip completed repos.
@@ -31,6 +35,11 @@
 .PARAMETER WhatIf
   Dry run only.
 
+.PARAMETER SecurityGroupId
+  Descriptor/ID of the Security team's ADO group. Passed through to
+  apply-branch-policy.ps1 to also apply the required-reviewer policy on
+  `.security/suppressions.yml` / `azure-pipelines.yml` changes. Omit to skip it.
+
 .EXAMPLE
   $env:AZURE_DEVOPS_EXT_PAT = '<pat>'
   ./bulk-onboard.ps1 -OrgUrl https://dev.azure.com/contoso -ReposCsv repos.csv
@@ -46,7 +55,7 @@ param(
   [string] $StateCsv = 'bulk-onboard-state.csv',
   [string] $ServiceUser = 'platform-devsecops-bot',
   [string] $ServiceEmail = 'platform-devsecops-bot@example.com',
-  [int]    $MinReviewers = 1
+  [string] $SecurityGroupId
 )
 
 $ErrorActionPreference = 'Stop'
@@ -206,55 +215,6 @@ function Ensure-Pipeline {
   return Invoke-Ado POST "$OrgUrl/$Project/_apis/pipelines?api-version=7.1" $body
 }
 
-function Get-PolicyTypeId {
-  param($Project, $TypeName)
-  $r = Invoke-Ado GET "$OrgUrl/$Project/_apis/policy/types?api-version=7.1"
-  $t = $r.value | Where-Object { $_.displayName -eq $TypeName }
-  if (-not $t) { throw "Policy type '$TypeName' not found" }
-  return $t.id
-}
-
-function Apply-BranchPolicy {
-  param($Project, $RepoId, $Branch, $PipelineId)
-
-  $buildValidationTypeId = Get-PolicyTypeId $Project 'Build'
-  $minReviewerTypeId     = Get-PolicyTypeId $Project 'Minimum number of reviewers'
-
-  $existing = Invoke-Ado GET "$OrgUrl/$Project/_apis/policy/configurations?repositoryId=$RepoId&api-version=7.1"
-  $hasBuild = $existing.value | Where-Object { $_.type.id -eq $buildValidationTypeId -and $_.settings.buildDefinitionId -eq $PipelineId }
-  if (-not $hasBuild) {
-    $body = @{
-      isEnabled = $true; isBlocking = $true
-      type = @{ id = $buildValidationTypeId }
-      settings = @{
-        buildDefinitionId = $PipelineId
-        queueOnSourceUpdateOnly = $true
-        manualQueueOnly = $false
-        displayName = 'DevSecOps build validation'
-        validDuration = 720
-        scope = @(@{ repositoryId = $RepoId; refName = "refs/heads/$Branch"; matchKind = 'exact' })
-      }
-    }
-    Invoke-Ado POST "$OrgUrl/$Project/_apis/policy/configurations?api-version=7.1" $body | Out-Null
-  }
-
-  $hasReviewers = $existing.value | Where-Object { $_.type.id -eq $minReviewerTypeId }
-  if (-not $hasReviewers) {
-    $body = @{
-      isEnabled = $true; isBlocking = $true
-      type = @{ id = $minReviewerTypeId }
-      settings = @{
-        minimumApproverCount = $MinReviewers
-        creatorVoteCounts = $false
-        allowDownvotes = $false
-        resetOnSourcePush = $true
-        scope = @(@{ repositoryId = $RepoId; refName = "refs/heads/$Branch"; matchKind = 'exact' })
-      }
-    }
-    Invoke-Ado POST "$OrgUrl/$Project/_apis/policy/configurations?api-version=7.1" $body | Out-Null
-  }
-}
-
 function Tag-Repo {
   param($Project, $RepoId)
   $body = @{ name = "devsecops-onboarded-$TemplateVersion"; description = "Onboarded by platform-devsecops-bot $(Get-Date -Format o)" }
@@ -305,7 +265,15 @@ foreach ($row in $todo) {
       $pipeline = Ensure-Pipeline $row.project $repoId $row.repo
       $entry.pipelineId = $pipeline.id
 
-      Apply-BranchPolicy $row.project $repoId $default $pipeline.id
+      $policyArgs = @{
+        OrgUrl     = $OrgUrl
+        Project    = $row.project
+        Repo       = $repoId
+        PipelineId = $pipeline.id
+        Branch     = $default
+      }
+      if ($SecurityGroupId) { $policyArgs.SecurityGroupId = $SecurityGroupId }
+      & "$PSScriptRoot/apply-branch-policy.ps1" @policyArgs
       Tag-Repo $row.project $repoId
 
       $entry.status = 'done'
