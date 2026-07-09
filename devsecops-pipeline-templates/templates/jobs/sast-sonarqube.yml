@@ -10,6 +10,9 @@ parameters:
   - name: sonarProjectName
     type: string
     default: ''
+  - name: sonarServiceConnection
+    type: string
+    default: '$(SONAR_SERVICE_CONNECTION)'
   - name: buildCommand
     type: string
     default: ''
@@ -55,7 +58,7 @@ jobs:
           - task: SonarQubePrepare@7
             displayName: '📊 SonarQube Prepare (.NET)'
             inputs:
-              SonarQube: '$(SONAR_SERVICE_CONNECTION)'
+              SonarQube: '${{ parameters.sonarServiceConnection }}'
               scannerMode: 'dotnet'
               projectKey: '$(SONAR_PROJECT_KEY)'
               projectName: '$(SONAR_PROJECT_NAME)'
@@ -71,7 +74,7 @@ jobs:
           - task: SonarQubePrepare@7
             displayName: '📊 SonarQube Prepare (CLI)'
             inputs:
-              SonarQube: '$(SONAR_SERVICE_CONNECTION)'
+              SonarQube: '${{ parameters.sonarServiceConnection }}'
               scannerMode: 'cli'
               configMode: 'manual'
               cliProjectKey: '$(SONAR_PROJECT_KEY)'

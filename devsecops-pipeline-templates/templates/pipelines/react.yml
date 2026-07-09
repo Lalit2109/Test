@@ -16,6 +16,9 @@ parameters:
   - name: sonarProjectName
     type: string
     default: ''
+  - name: sonarServiceConnection
+    type: string
+    default: '$(SONAR_SERVICE_CONNECTION)'
   - name: nodeVersion
     type: string
     default: '20.x'
@@ -51,6 +54,7 @@ extends:
     projectName: ${{ parameters.projectName }}
     sonarProjectKey: ${{ parameters.sonarProjectKey }}
     sonarProjectName: ${{ parameters.sonarProjectName }}
+    sonarServiceConnection: ${{ parameters.sonarServiceConnection }}
     nodeVersion: ${{ parameters.nodeVersion }}
     packageManager: ${{ parameters.packageManager }}
     buildCommand: ${{ parameters.buildCommand }}

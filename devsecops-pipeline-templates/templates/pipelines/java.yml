@@ -16,6 +16,9 @@ parameters:
   - name: sonarProjectName
     type: string
     default: ''
+  - name: sonarServiceConnection
+    type: string
+    default: '$(SONAR_SERVICE_CONNECTION)'
   - name: javaVersion
     type: string
     default: '21'
@@ -92,6 +95,7 @@ stages:
       projectName: ${{ parameters.projectName }}
       sonarProjectKey: ${{ parameters.sonarProjectKey }}
       sonarProjectName: ${{ parameters.sonarProjectName }}
+      sonarServiceConnection: ${{ parameters.sonarServiceConnection }}
       buildCommand: '$(resolvedBuild)'
       testCommand: ''
       coverageReportPaths: '$(resolvedCoverage)'

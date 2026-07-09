@@ -15,6 +15,9 @@ parameters:
   - name: sonarProjectName
     type: string
     default: ''
+  - name: sonarServiceConnection
+    type: string
+    default: '$(SONAR_SERVICE_CONNECTION)'
   - name: buildCommand
     type: string
     default: ''
@@ -160,6 +163,7 @@ stages:
               stack: ${{ parameters.stack }}
               sonarProjectKey: ${{ parameters.sonarProjectKey }}
               sonarProjectName: ${{ parameters.sonarProjectName }}
+              sonarServiceConnection: ${{ parameters.sonarServiceConnection }}
               buildCommand: ${{ parameters.buildCommand }}
               testCommand: ${{ parameters.testCommand }}
               coverageReportPaths: ${{ parameters.coverageReportPaths }}

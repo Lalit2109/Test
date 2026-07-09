@@ -68,9 +68,20 @@ Scripts: `$(Pipeline.Workspace)/_platform/scripts/`.
 
 `templates/pipelines/_self-ci.yml` runs inside this repo and uses `checkout: self` only (no second repository).
 
-## Sonar project key
+## Sonar project key and service connection
 
 `sonarProjectKey` is **optional**. If omitted, `templates/jobs/sast-sonarqube.yml` derives one at runtime from `<ADO project>-<repo name>`, sanitized to Sonar's allowed charset. Pass it explicitly only if you need a specific existing SonarQube project key (e.g. migrating an existing project).
+
+`sonarServiceConnection` is also **optional** and defaults to the platform-wide `$(SONAR_SERVICE_CONNECTION)` (from `templates/variables/sonarqube.yml`). Pass it explicitly if this project needs to publish to a *different* SonarQube service connection than the platform default — e.g. a separate SonarQube instance for a specific team or business unit:
+
+```yaml
+extends:
+  template: templates/pipelines/node.yml@devsecops-templates
+  parameters:
+    sourcePath: .
+    projectName: my-service
+    sonarServiceConnection: sonarqube-teamx   # must already exist as an ADO service connection
+```
 
 ## One-time platform prerequisites
 
