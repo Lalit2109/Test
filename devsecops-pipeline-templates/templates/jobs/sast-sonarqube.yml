@@ -67,8 +67,7 @@ jobs:
                 sonar.qualitygate.timeout=$(SONAR_QUALITY_GATE_TIMEOUT)
                 sonar.sourceEncoding=UTF-8
                 sonar.scm.provider=git
-                ${{ if ne(parameters.coverageReportPaths, '') }}:
-                  sonar.cs.opencover.reportsPaths=${{ parameters.coverageReportPaths }}
+                sonar.cs.opencover.reportsPaths=${{ parameters.coverageReportPaths }}
 
       - ${{ if ne(parameters.stack, 'dotnet') }}:
           - task: SonarQubePrepare@7
@@ -85,8 +84,7 @@ jobs:
                 sonar.qualitygate.timeout=$(SONAR_QUALITY_GATE_TIMEOUT)
                 sonar.sourceEncoding=UTF-8
                 sonar.scm.provider=git
-                ${{ if ne(parameters.coverageReportPaths, '') }}:
-                  sonar.coverage.reportPaths=${{ parameters.coverageReportPaths }}
+                sonar.coverage.reportPaths=${{ parameters.coverageReportPaths }}
 
       - ${{ if ne(parameters.buildCommand, '') }}:
           - bash: |

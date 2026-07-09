@@ -101,7 +101,8 @@ stages:
     displayName: '🚀 Deploy to ${{ parameters.deployEnvironment }} [full]'
     dependsOn:
       - SecurityScan
-      # - ${{ if ne(parameters.dockerImageName, '') }}: ContainerBuildScan  # no containers
+      # - ${{ if ne(parameters.dockerImageName, '') }}:  # no containers -- NB: value must be a nested
+      #     - ContainerBuildScan          # list (not inline scalar), or ADO fails to compile it
     condition: and(succeeded(), eq(variables.runFullSecurityScan, 'True'), eq(variables['Build.SourceBranch'], 'refs/heads/main'))
     jobs:
       - deployment: deploy

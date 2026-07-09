@@ -171,15 +171,24 @@ stages:
       - job: aggregate_reports
         displayName: '📊 Security Findings Summary & Reporting'
         dependsOn:
-          - ${{ if parameters.enableSecrets }}: secrets_gitleaks
-          - ${{ if parameters.enableSemgrep }}: sast_semgrep
-          - ${{ if parameters.enableSemgrep }}: sast_semgrep_full
-          - ${{ if parameters.enableCheckov }}: iac_checkov_fast
-          - ${{ if parameters.enableCheckov }}: iac_checkov_full
-          - ${{ if parameters.enableTrivyFs }}: sca_trivy
-          - ${{ if parameters.enableDependencyCheck }}: sca_dependency_check
-          - ${{ if and(parameters.enableSonar, ne(parameters.stack, 'terraform')) }}: sast_sonarqube
-          - ${{ if and(parameters.enableTfsec, eq(parameters.stack, 'terraform')) }}: iac_tfsec
+          - ${{ if parameters.enableSecrets }}:
+              - secrets_gitleaks
+          - ${{ if parameters.enableSemgrep }}:
+              - sast_semgrep
+          - ${{ if parameters.enableSemgrep }}:
+              - sast_semgrep_full
+          - ${{ if parameters.enableCheckov }}:
+              - iac_checkov_fast
+          - ${{ if parameters.enableCheckov }}:
+              - iac_checkov_full
+          - ${{ if parameters.enableTrivyFs }}:
+              - sca_trivy
+          - ${{ if parameters.enableDependencyCheck }}:
+              - sca_dependency_check
+          - ${{ if and(parameters.enableSonar, ne(parameters.stack, 'terraform')) }}:
+              - sast_sonarqube
+          - ${{ if and(parameters.enableTfsec, eq(parameters.stack, 'terraform')) }}:
+              - iac_tfsec
         condition: always()
         pool:
           name: ${{ parameters.agentPool.name }}
