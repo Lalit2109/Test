@@ -84,4 +84,8 @@ Commits thin `azure-pipelines.yml` with `resources` + `extends@devsecops-templat
 
 ## Exceptions
 
-`.security/suppressions.yml` under each app folder (`sourcePath`). See [docs/exceptions.md](docs/exceptions.md) if present.
+`.security/suppressions.yml` under each app folder (`sourcePath`). See [exceptions.md](../docs/exceptions.md).
+
+## Reporting
+
+Cross-repo status (findings trend, scanner coverage, fleet compliance) via Log Analytics + an Azure Workbook — no paid add-ons. Opt in per pipeline with `enableTelemetry: true`. See [docs/reporting.md](docs/reporting.md) and [infra/monitoring/](infra/monitoring/).

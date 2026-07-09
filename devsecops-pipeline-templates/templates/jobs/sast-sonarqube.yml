@@ -1,15 +1,12 @@
 parameters:
   - name: agentPool
     type: object
-  - name: os
-    type: string
-    default: 'linux'
-    values: [linux, windows]
   - name: stack
     type: string
     values: [dotnet, node, java, react, generic]
   - name: sonarProjectKey
     type: string
+    default: ''
   - name: sonarProjectName
     type: string
     default: ''
@@ -33,14 +30,26 @@ jobs:
     pool:
       name: ${{ parameters.agentPool.name }}
       demands:
-        - ${{ if eq(parameters.os, 'linux') }}:
-          - ImageOverride -equals ${{ parameters.agentPool.linuxImage }}
-        - ${{ if eq(parameters.os, 'windows') }}:
-          - ImageOverride -equals ${{ parameters.agentPool.windowsImage }}
-    variables:
-      SONAR_PROJECT_NAME: ${{ coalesce(parameters.sonarProjectName, parameters.sonarProjectKey) }}
+        - ImageOverride -equals ${{ parameters.agentPool.linuxImage }}
     steps:
       - template: ../steps/checkout-sources.yml
+
+      - bash: |
+          set -e
+          KEY="${{ parameters.sonarProjectKey }}"
+          if [ -z "$KEY" ]; then
+            # No key supplied: derive one from <ADO project>-<repo name>, sanitized to Sonar's
+            # allowed project-key charset (letters, digits, '-', '_', '.', ':').
+            KEY=$(echo "$(System.TeamProject)-$(Build.Repository.Name)" \
+              | tr '[:upper:]' '[:lower:]' \
+              | sed -E 's/[^a-z0-9._:-]+/-/g; s/-+/-/g; s/^-|-$//g')
+          fi
+          NAME="${{ parameters.sonarProjectName }}"
+          if [ -z "$NAME" ]; then NAME="$KEY"; fi
+          echo "##vso[task.setvariable variable=SONAR_PROJECT_KEY]$KEY"
+          echo "##vso[task.setvariable variable=SONAR_PROJECT_NAME]$NAME"
+          echo "Resolved Sonar project: key=$KEY name=$NAME"
+        displayName: 'Resolve Sonar project key/name'
 
       - ${{ if eq(parameters.stack, 'dotnet') }}:
           - task: SonarQubePrepare@7
@@ -48,7 +57,7 @@ jobs:
             inputs:
               SonarQube: '$(SONAR_SERVICE_CONNECTION)'
               scannerMode: 'dotnet'
-              projectKey: '${{ parameters.sonarProjectKey }}'
+              projectKey: '$(SONAR_PROJECT_KEY)'
               projectName: '$(SONAR_PROJECT_NAME)'
               extraProperties: |
                 sonar.qualitygate.wait=$(SONAR_QUALITY_GATE_WAIT)
@@ -65,7 +74,7 @@ jobs:
               SonarQube: '$(SONAR_SERVICE_CONNECTION)'
               scannerMode: 'cli'
               configMode: 'manual'
-              cliProjectKey: '${{ parameters.sonarProjectKey }}'
+              cliProjectKey: '$(SONAR_PROJECT_KEY)'
               cliProjectName: '$(SONAR_PROJECT_NAME)'
               cliSources: '$(Build.SourcesDirectory)/${{ parameters.sourcePath }}'
               extraProperties: |

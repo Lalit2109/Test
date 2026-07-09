@@ -1,0 +1,15 @@
+resources:
+  repositories:
+    - repository: devsecops-templates
+      type: git
+      name: Platform/devsecops-pipeline-templates
+      ref: refs/tags/v1
+
+extends:
+  template: templates/pipelines/react.yml@devsecops-templates
+  parameters:
+    sourcePath: apps/storefront
+    projectName: storefront
+    # sonarProjectKey omitted -- auto-derived from <ADO project>-<repo name>
+    nodeVersion: '20.x'
+    deployEnvironment: dev

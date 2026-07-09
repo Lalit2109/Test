@@ -1,0 +1,46 @@
+parameters:
+  - name: sourcePath
+    type: string
+    default: '.'
+  - name: stack
+    type: string
+    default: ''
+
+steps:
+  - task: AzureCLI@2
+    displayName: 'Get Azure Monitor ingestion token'
+    condition: always()
+    inputs:
+      azureSubscription: '$(AZURE_MONITOR_SERVICE_CONNECTION)'
+      scriptType: bash
+      scriptLocation: inlineScript
+      inlineScript: |
+        set -euo pipefail
+        TOKEN=$(az account get-access-token --resource https://monitor.azure.com --query accessToken -o tsv)
+        echo "##vso[task.setvariable variable=AZURE_MONITOR_TOKEN;issecret=true]$TOKEN"
+
+  - bash: |
+      set +e
+      TIER="fast"
+      if [ "$(runFullSecurityScan)" = "True" ]; then TIER="full"; fi
+      SRC_ROOT="$(Build.SourcesDirectory)/${{ parameters.sourcePath }}"
+      SRC_ROOT="${SRC_ROOT%/}"
+      python3 "$(SCRIPTS_DIR)/emit-telemetry.py" \
+        --sarif-dir "$(SARIF_DIR)" \
+        --suppressions "${SRC_ROOT}/$(SUPPRESSIONS_FILE)" \
+        --endpoint "$(AZURE_MONITOR_DCE_ENDPOINT)" \
+        --dcr-immutable-id "$(AZURE_MONITOR_DCR_IMMUTABLE_ID)" \
+        --token "$(AZURE_MONITOR_TOKEN)" \
+        --organization "$(System.CollectionUri)" \
+        --project "$(System.TeamProject)" \
+        --repo "$(Build.Repository.Name)" \
+        --branch "$(Build.SourceBranchName)" \
+        --build-id "$(Build.BuildId)" \
+        --build-url "$(System.CollectionUri)$(System.TeamProject)/_build/results?buildId=$(Build.BuildId)" \
+        --stack "${{ parameters.stack }}" \
+        --tier "$TIER" \
+        --commit "$(Build.SourceVersion)" \
+        --build-reason "$(Build.Reason)"
+    displayName: 'Emit DevSecOps telemetry to Log Analytics'
+    condition: always()
+    continueOnError: true

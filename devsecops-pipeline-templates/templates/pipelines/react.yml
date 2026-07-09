@@ -12,6 +12,7 @@ parameters:
     type: string
   - name: sonarProjectKey
     type: string
+    default: ''
   - name: sonarProjectName
     type: string
     default: ''

@@ -1,10 +1,6 @@
 parameters:
   - name: agentPool
     type: object
-  - name: os
-    type: string
-    default: 'linux'
-    values: [linux, windows]
   - name: imageRef
     type: string
 
@@ -14,10 +10,7 @@ jobs:
     pool:
       name: ${{ parameters.agentPool.name }}
       demands:
-        - ${{ if eq(parameters.os, 'linux') }}:
-          - ImageOverride -equals ${{ parameters.agentPool.linuxImage }}
-        - ${{ if eq(parameters.os, 'windows') }}:
-          - ImageOverride -equals ${{ parameters.agentPool.windowsImage }}
+        - ImageOverride -equals ${{ parameters.agentPool.linuxImage }}
     steps:
       - template: ../steps/checkout-sources.yml
 

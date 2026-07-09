@@ -1,6 +1,3 @@
-# Per project convention: keep .md files (except README) in docs/ and exclude docs/ from VCS
-docs/
-
 # Scanner output
 *.sarif
 *.sarif.json

@@ -1,0 +1,16 @@
+resources:
+  repositories:
+    - repository: devsecops-templates
+      type: git
+      name: Platform/devsecops-pipeline-templates
+      ref: refs/tags/v1
+
+extends:
+  template: templates/pipelines/java.yml@devsecops-templates
+  parameters:
+    sourcePath: apps/billing-api
+    projectName: billing-api
+    # sonarProjectKey omitted -- auto-derived from <ADO project>-<repo name>
+    javaVersion: '17'
+    dockerImageName: billing-api
+    deployEnvironment: dev

@@ -1,16 +1,9 @@
 parameters:
   - name: agentPool
     type: object
-  - name: os
-    type: string
-    default: 'linux'
-    values: [linux, windows]
   - name: sourcePath
     type: string
     default: '.'
-  - name: warnOnly
-    type: boolean
-    default: true
 
 jobs:
   - job: iac_tfsec
@@ -19,10 +12,7 @@ jobs:
     pool:
       name: ${{ parameters.agentPool.name }}
       demands:
-        - ${{ if eq(parameters.os, 'linux') }}:
-          - ImageOverride -equals ${{ parameters.agentPool.linuxImage }}
-        - ${{ if eq(parameters.os, 'windows') }}:
-          - ImageOverride -equals ${{ parameters.agentPool.windowsImage }}
+        - ImageOverride -equals ${{ parameters.agentPool.linuxImage }}
     steps:
       - template: ../steps/checkout-sources.yml
 
@@ -52,4 +42,5 @@ jobs:
           sourcePath: ${{ parameters.sourcePath }}
           failLevel: '$(SEVERITY_FAIL_LEVEL)'
           failOnFixedOnly: false
-          warnOnly: ${{ parameters.warnOnly }}
+          # Always warn-only: tfsec overlaps Checkov's full IaC coverage; Checkov enforces, tfsec informs.
+          warnOnly: true

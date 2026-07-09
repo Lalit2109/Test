@@ -51,7 +51,6 @@ stages:
       sourcePath: ${{ parameters.sourcePath }}
       stack: terraform
       projectName: ${{ parameters.projectName }}
-      sonarProjectKey: ${{ parameters.projectName }}
       enableSonar: false
       enableSemgrep: false
       enableDependencyCheck: false

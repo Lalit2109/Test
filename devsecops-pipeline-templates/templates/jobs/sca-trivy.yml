@@ -1,16 +1,9 @@
 parameters:
   - name: agentPool
     type: object
-  - name: os
-    type: string
-    default: 'linux'
-    values: [linux, windows]
   - name: sourcePath
     type: string
     default: '.'
-  - name: warnOnly
-    type: boolean
-    default: false
 
 jobs:
   - job: sca_trivy
@@ -19,10 +12,7 @@ jobs:
     pool:
       name: ${{ parameters.agentPool.name }}
       demands:
-        - ${{ if eq(parameters.os, 'linux') }}:
-          - ImageOverride -equals ${{ parameters.agentPool.linuxImage }}
-        - ${{ if eq(parameters.os, 'windows') }}:
-          - ImageOverride -equals ${{ parameters.agentPool.windowsImage }}
+        - ImageOverride -equals ${{ parameters.agentPool.linuxImage }}
     steps:
       - template: ../steps/checkout-sources.yml
 
@@ -60,4 +50,3 @@ jobs:
           sarifPath: '$(SARIF_DIR)/trivy-fs.sarif'
           sourcePath: ${{ parameters.sourcePath }}
           failLevel: '$(SEVERITY_FAIL_LEVEL)'
-          warnOnly: ${{ parameters.warnOnly }}

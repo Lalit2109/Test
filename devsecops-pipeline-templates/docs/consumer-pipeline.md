@@ -1,0 +1,64 @@
+# Thin consumer pipeline
+
+Application repos do **not** copy `scripts/` or `templates/`. They reference this platform repo once.
+
+## Required `azure-pipelines.yml`
+
+```yaml
+resources:
+  repositories:
+    - repository: devsecops-templates
+      type: git
+      name: Platform/devsecops-pipeline-templates   # <project>/<repo>
+      ref: refs/tags/v1                             # pin platform version
+
+extends:
+  template: templates/pipelines/terraform.yml@devsecops-templates
+  parameters:
+    sourcePath: .
+    projectName: my-service
+```
+
+Rules:
+
+- Resource alias **must** be `devsecops-templates` (used by `checkout-sources.yml`).
+- `name` is your Azure DevOps project and repo path for this platform repository.
+- Pin `ref` to a tag; bump when the platform team releases a new version.
+
+## First run
+
+Authorize the `devsecops-templates` repository when Azure DevOps prompts (YAML pipeline resource authorization).
+
+## What stays in the consumer repo
+
+- Application or Terraform code
+- `azure-pipelines.yml` (snippet above)
+- `.security/suppressions.yml` (under `sourcePath` if not repo root)
+
+## Platform scripts path on the agent
+
+Platform checkout uses `path: _platform` under **`$(Pipeline.Workspace)`** (not under `Build.SourcesDirectory` `/s/`).  
+Scripts: `$(Pipeline.Workspace)/_platform/scripts/`.
+
+## Platform repo self-CI
+
+`templates/pipelines/_self-ci.yml` runs inside this repo and uses `checkout: self` only (no second repository).
+
+## Sonar project key
+
+`sonarProjectKey` is **optional**. If omitted, `templates/jobs/sast-sonarqube.yml` derives one at runtime from `<ADO project>-<repo name>`, sanitized to Sonar's allowed charset. Pass it explicitly only if you need a specific existing SonarQube project key (e.g. migrating an existing project).
+
+## One-time platform prerequisites
+
+These must exist in Azure DevOps (org/project level) before *any* consumer pipeline extending these templates will succeed — set up once by the platform team, not per-repo:
+
+| Name | Kind | Used by | Required? |
+|---|---|---|---|
+| `sonarqube-prod` (`SONAR_SERVICE_CONNECTION`) | Service connection (SonarQube) | `sast-sonarqube.yml` | Only if `enableSonar: true` (default) |
+| `acr-platform` (`ACR_SERVICE_CONNECTION`) | Service connection (Azure RM, ACR push) | `container-and-sbom.yml`, `container-trivy.yml`, `sbom-syft-cosign.yml` | Only if `dockerImageName` is set |
+| `kv-platform-signing` (`COSIGN_KEY_VAULT`) | Key Vault, reachable via the ACR service connection | `sbom-syft-cosign.yml` | Only if `dockerImageName` is set |
+| `devsecops-nvd` | Variable group, secret `NVD_API_KEY` ([free key](https://nvd.nist.gov/developers/request-an-api-key)) | `sca-dependency-check.yml` | Only if `enableDependencyCheck: true`. **Without this, expect 20-40+ min scans** — NVD rate-limits unauthenticated API calls hard. |
+| `devsecops-monitor-publisher` (`AZURE_MONITOR_SERVICE_CONNECTION`) | Service connection (Azure RM, workload-identity-federated) | `emit-telemetry.yml` | Only if `enableTelemetry: true` (default off) — see [reporting.md](reporting.md) |
+| Managed DevOps Pool (`managed-devops-pool` or your name) | Agent pool | every job | Always |
+
+Actual values live in `templates/variables/sonarqube.yml` and `templates/variables/acr.yml` — the names above are the shipped defaults; the platform team edits those files to point at real service connections, consumers never see them.

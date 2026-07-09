@@ -1,0 +1,17 @@
+resources:
+  repositories:
+    - repository: devsecops-templates
+      type: git
+      name: Platform/devsecops-pipeline-templates
+      ref: refs/tags/v1
+
+extends:
+  template: templates/pipelines/node.yml@devsecops-templates
+  parameters:
+    sourcePath: apps/payments-svc
+    projectName: payments-svc
+    # sonarProjectKey omitted -- auto-derived from <ADO project>-<repo name>
+    nodeVersion: '20.x'
+    packageManager: pnpm
+    dockerImageName: payments-svc
+    deployEnvironment: dev

@@ -1,18 +1,11 @@
 parameters:
   - name: agentPool
     type: object
-  - name: os
-    type: string
-    default: 'linux'
-    values: [linux, windows]
   - name: projectName
     type: string
   - name: sourcePath
     type: string
     default: '.'
-  - name: warnOnly
-    type: boolean
-    default: false
 
 jobs:
   - job: sca_dependency_check
@@ -21,10 +14,12 @@ jobs:
     pool:
       name: ${{ parameters.agentPool.name }}
       demands:
-        - ${{ if eq(parameters.os, 'linux') }}:
-          - ImageOverride -equals ${{ parameters.agentPool.linuxImage }}
-        - ${{ if eq(parameters.os, 'windows') }}:
-          - ImageOverride -equals ${{ parameters.agentPool.windowsImage }}
+        - ImageOverride -equals ${{ parameters.agentPool.linuxImage }}
+    variables:
+      # Must define a secret NVD_API_KEY (free: https://nvd.nist.gov/developers/request-an-api-key)
+      # in this variable group. Without it, the NVD CVE feed update below is heavily rate-limited
+      # and can take 20-40+ minutes on every run -- this is the #1 cause of a slow Tier 2.
+      - group: 'devsecops-nvd'
     steps:
       - template: ../steps/checkout-sources.yml
 
@@ -32,14 +27,34 @@ jobs:
         parameters:
           tools: [dependency-check]
 
+      - bash: echo "##vso[task.setvariable variable=DC_CACHE_WEEK]$(date +%G-W%V)"
+        displayName: 'Compute weekly cache key'
+
+      - task: Cache@2
+        displayName: 'Cache Dependency-Check NVD database'
+        inputs:
+          # Rotates weekly so the cached CVE data doesn't go stale indefinitely, while still
+          # avoiding a full re-download/update on every single run.
+          key: 'dependency-check-nvd-v1 | "$(Agent.OS)" | "$(DC_CACHE_WEEK)"'
+          restoreKeys: 'dependency-check-nvd-v1 | "$(Agent.OS)"'
+          path: '$(Pipeline.Workspace)/.dc-data'
+
       - bash: |
           set -e
-          mkdir -p "$(SARIF_DIR)" "$(REPORT_DIR)"
+          mkdir -p "$(SARIF_DIR)" "$(REPORT_DIR)" "$(Pipeline.Workspace)/.dc-data"
+          NVD_ARGS=()
+          if [ -n "${NVD_API_KEY:-}" ]; then
+            NVD_ARGS+=(--nvdApiKey "$NVD_API_KEY")
+          else
+            echo "##[warning]NVD_API_KEY not set -- NVD update will be heavily rate-limited (can take 20-40+ min). See 'devsecops-nvd' variable group setup in docs/consumer-pipeline.md."
+          fi
           dependency-check.sh \
             --project "${{ parameters.projectName }}" \
             --scan "$(Build.SourcesDirectory)/${{ parameters.sourcePath }}" \
             --format SARIF --format JSON --format HTML \
             --out "$(REPORT_DIR)/dependency-check" \
+            --data "$(Pipeline.Workspace)/.dc-data" \
+            "${NVD_ARGS[@]}" \
             --failOnCVSS 7 \
             --enableExperimental \
             --disableAssembly \
@@ -59,4 +74,3 @@ jobs:
           sarifPath: '$(SARIF_DIR)/dependency-check.sarif'
           sourcePath: ${{ parameters.sourcePath }}
           failLevel: '$(SEVERITY_FAIL_LEVEL)'
-          warnOnly: ${{ parameters.warnOnly }}

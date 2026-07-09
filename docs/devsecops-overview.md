@@ -104,8 +104,8 @@ The two-tier model is the sweet spot: ~3x cheaper than naive scan-everything, fa
 
 ## Slide 8 — What InfoSec gets
 
-- **Single dashboard**: Microsoft Defender for DevOps surfaces all SARIF findings across all 350 repos, with filtering by repo / severity / scanner / age.
-- **Provable coverage**: weekly compliance report (CSV + Teams post) lists every repo with: pipeline present? template ref pinned? branch policy active? last build green? suppressions count?
+- **Single dashboard, no added license**: findings + coverage + compliance across all 350 repos in a Log Analytics-backed Azure Workbook (Gitleaks/Semgrep/Trivy/Checkov/tfsec/OWASP DC/ZAP SARIF, all open source) — see [reporting.md](../devsecops-pipeline-templates/docs/reporting.md). `MicrosoftSecurityDevOps@1` → Defender for DevOps stays wired up too where that paid plan is already licensed, but the Workbook is the one that matches the "no new paid licenses" story below.
+- **Provable coverage**: weekly compliance report (CSV + Teams post, also queryable in the Workbook) lists every repo with: pipeline present? template ref pinned? branch policy active? last build green? suppressions count?
 - **Auditable exceptions**: every suppression carries a `reason`, `owner`, `expires`. Expired suppressions stop being honoured automatically.
 - **SBOMs everywhere**: ready to answer "are we affected by CVE-202x-yyyy?" in minutes, not days.
 - **Signed images**: cosign signature + SBOM attestation on every container in ACR.
@@ -164,3 +164,4 @@ The two-tier model is the sweet spot: ~3x cheaper than naive scan-everything, fa
 - Pilot runbook: [runbook-pilot.md](runbook-pilot.md)
 - Rollout runbook: [runbook-rollout-waves.md](runbook-rollout-waves.md)
 - Branch policy: [branch-policy.md](branch-policy.md)
+- Reporting (Log Analytics + Workbook): [devsecops-pipeline-templates/docs/reporting.md](../devsecops-pipeline-templates/docs/reporting.md)

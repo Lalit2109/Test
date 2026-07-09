@@ -1,0 +1,8 @@
+variables:
+  # Outputs of infra/monitoring (terraform output data_collection_endpoint_ingest_url / data_collection_rule_immutable_id).
+  AZURE_MONITOR_DCE_ENDPOINT: 'https://dce-devsecops-prod-xxxx.eastus-1.ingest.monitor.azure.com'
+  AZURE_MONITOR_DCR_IMMUTABLE_ID: 'dcr-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx'
+  # Workload-identity-federated ADO service connection whose app registration
+  # was granted 'Monitoring Metrics Publisher' on the DCR (publisher_principal_id
+  # in infra/monitoring). Used only to mint a short-lived AAD token — no secrets.
+  AZURE_MONITOR_SERVICE_CONNECTION: 'devsecops-monitor-publisher'

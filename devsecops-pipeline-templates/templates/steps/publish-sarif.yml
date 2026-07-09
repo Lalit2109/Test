@@ -8,11 +8,15 @@ steps:
   - bash: |
       set -euo pipefail
       mkdir -p "$(SARIF_DIR)"
-      if [ -f "${{ parameters.sarifPath }}" ]; then
-        cp "${{ parameters.sarifPath }}" "$(SARIF_DIR)/${{ parameters.scannerName }}.sarif"
+      SRC="${{ parameters.sarifPath }}"
+      DEST="$(SARIF_DIR)/${{ parameters.scannerName }}.sarif"
+      if [ -f "$SRC" ]; then
+        if [ "$(readlink -f "$SRC")" != "$(readlink -f "$DEST" 2>/dev/null || echo "$DEST")" ]; then
+          cp "$SRC" "$DEST"
+        fi
         echo "Published SARIF for ${{ parameters.scannerName }}"
       else
-        echo "##[warning]No SARIF produced by ${{ parameters.scannerName }} at ${{ parameters.sarifPath }}"
+        echo "##[warning]No SARIF produced by ${{ parameters.scannerName }} at $SRC"
       fi
     displayName: 'Publish SARIF: ${{ parameters.scannerName }}'
     condition: always()

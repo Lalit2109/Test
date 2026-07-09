@@ -1,10 +1,6 @@
 parameters:
   - name: agentPool
     type: object
-  - name: os
-    type: string
-    default: 'linux'
-    values: [linux, windows]
   - name: sourcePath
     type: string
     default: '.'
@@ -14,9 +10,6 @@ parameters:
     values: [fast, full]
   - name: frameworks
     type: string
-  - name: warnOnly
-    type: boolean
-    default: false
 
 jobs:
   - job: iac_checkov_${{ parameters.scanProfile }}
@@ -25,10 +18,7 @@ jobs:
     pool:
       name: ${{ parameters.agentPool.name }}
       demands:
-        - ${{ if eq(parameters.os, 'linux') }}:
-          - ImageOverride -equals ${{ parameters.agentPool.linuxImage }}
-        - ${{ if eq(parameters.os, 'windows') }}:
-          - ImageOverride -equals ${{ parameters.agentPool.windowsImage }}
+        - ImageOverride -equals ${{ parameters.agentPool.linuxImage }}
     steps:
       - template: ../steps/checkout-sources.yml
 
@@ -63,4 +53,3 @@ jobs:
           sourcePath: ${{ parameters.sourcePath }}
           failLevel: '$(SEVERITY_FAIL_LEVEL)'
           failOnFixedOnly: false
-          warnOnly: ${{ parameters.warnOnly }}

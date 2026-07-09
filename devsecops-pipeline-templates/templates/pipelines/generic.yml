@@ -12,6 +12,7 @@ parameters:
     type: string
   - name: sonarProjectKey
     type: string
+    default: ''
   - name: sonarProjectName
     type: string
     default: ''
@@ -109,6 +110,7 @@ stages:
           runOnce:
             deploy:
               steps:
+                - template: ../steps/checkout-sources.yml
                 - bash: echo "TODO consumer override -- deploy ${{ parameters.projectName }} to ${{ parameters.deployEnvironment }}"
 
   - ${{ if ne(parameters.dastTargetUrl, '') }}:

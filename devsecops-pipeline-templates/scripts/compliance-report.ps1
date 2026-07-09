@@ -18,6 +18,15 @@
   Defaults to compliance-report-YYYY-MM-DD.csv
 .PARAMETER TeamsWebhook
   Optional Teams Incoming Webhook URL.
+.PARAMETER DceEndpoint
+  Optional: Log Analytics Data Collection Endpoint ingestion URL (terraform output
+  data_collection_endpoint_ingest_url from infra/monitoring). If set together with
+  -DcrImmutableId, each row is also pushed to DevSecOpsCompliance_CL so the status
+  Workbook can chart compliance trend over time, not just the latest CSV snapshot.
+  Requires `az login` (or an already-authenticated az CLI context) able to mint a
+  token for https://monitor.azure.com.
+.PARAMETER DcrImmutableId
+  Optional: Data Collection Rule immutable ID (terraform output data_collection_rule_immutable_id).
 #>
 
 [CmdletBinding()]
@@ -25,7 +34,9 @@ param(
   [Parameter(Mandatory)] [string] $OrgUrl,
   [string] $OutCsv = ("compliance-report-{0}.csv" -f (Get-Date -Format 'yyyy-MM-dd')),
   [string] $TeamsWebhook,
-  [string] $RequiredTemplateRef = 'refs/tags/v1'
+  [string] $RequiredTemplateRef = 'refs/tags/v1',
+  [string] $DceEndpoint,
+  [string] $DcrImmutableId
 )
 
 $ErrorActionPreference = 'Stop'
@@ -121,4 +132,44 @@ if ($TeamsWebhook) {
   $body = @{ text = $md } | ConvertTo-Json
   Invoke-RestMethod -Uri $TeamsWebhook -Method POST -Body $body -ContentType 'application/json' | Out-Null
   Write-Host "Posted to Teams." -ForegroundColor Green
+}
+
+if ($DceEndpoint -and $DcrImmutableId) {
+  try {
+    $az = Get-Command az -ErrorAction Stop
+    $token = & $az.Source account get-access-token --resource https://monitor.azure.com --query accessToken -o tsv
+    if (-not $token) { throw 'az returned no token' }
+
+    $now = (Get-Date).ToUniversalTime().ToString('o')
+    $telemetryRows = @($rows | ForEach-Object {
+      $row = [ordered]@{
+        TimeGenerated     = $now
+        ProjectName       = $_.project
+        RepoName          = $_.repo
+        DefaultBranch     = $_.defaultBranch
+        HasPipeline       = [bool]$_.hasPipeline
+        ExtendsTemplate   = [bool]$_.extendsTemplate
+        PinnedRef         = $_.pinnedRef
+        CompliantRef      = [bool]$_.compliantRef
+        Stack             = $_.stack
+        HasBuildPolicy    = [bool]$_.hasBuildPolicy
+        LastBuildResult   = $_.lastBuildResult
+        SuppressionsCount = [int]$_.suppressionsCount
+        Status            = $_.status
+      }
+      if ($_.lastBuildFinished) { $row.LastBuildFinished = $_.lastBuildFinished }
+      [PSCustomObject]$row
+    })
+
+    $url = "$($DceEndpoint.TrimEnd('/'))/dataCollectionRules/$DcrImmutableId/streams/Custom-DevSecOpsCompliance_CL?api-version=2023-01-01"
+    $batchSize = 500
+    for ($i = 0; $i -lt $telemetryRows.Count; $i += $batchSize) {
+      $batch = $telemetryRows[$i..([Math]::Min($i + $batchSize - 1, $telemetryRows.Count - 1))]
+      $payload = ConvertTo-Json -InputObject $batch -Depth 5
+      Invoke-RestMethod -Uri $url -Method POST -Headers @{ Authorization = "Bearer $token" } -ContentType 'application/json' -Body $payload | Out-Null
+    }
+    Write-Host "Pushed $($telemetryRows.Count) compliance row(s) to DevSecOpsCompliance_CL." -ForegroundColor Green
+  } catch {
+    Write-Warning "Compliance telemetry push skipped/failed: $_"
+  }
 }

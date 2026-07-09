@@ -11,6 +11,7 @@ parameters:
     type: string
   - name: sonarProjectKey
     type: string
+    default: ''
   - name: sonarProjectName
     type: string
     default: ''
@@ -44,6 +45,9 @@ parameters:
   - name: enableTfsec
     type: boolean
     default: false
+  - name: enableTelemetry
+    type: boolean
+    default: false
   - name: stageName
     type: string
     default: 'SecurityScan'
@@ -61,6 +65,8 @@ stages:
     variables:
       - template: ../variables/common.yml
       - template: ../variables/sonarqube.yml
+      - ${{ if parameters.enableTelemetry }}:
+          - template: ../variables/monitoring.yml
     jobs:
       # ---------- Fast: every push ----------
       - ${{ if parameters.enableSecrets }}:
@@ -200,3 +206,9 @@ stages:
           - publish: '$(Build.ArtifactStagingDirectory)'
             artifact: 'security-bundle-$(Build.BuildId)'
             displayName: 'Publish bundle (SARIF + summary)'
+
+          - ${{ if parameters.enableTelemetry }}:
+              - template: ../steps/emit-telemetry.yml
+                parameters:
+                  sourcePath: ${{ parameters.sourcePath }}
+                  stack: ${{ parameters.stack }}
