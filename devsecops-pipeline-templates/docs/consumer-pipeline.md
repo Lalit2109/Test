@@ -54,7 +54,7 @@ These must exist in Azure DevOps (org/project level) before *any* consumer pipel
 
 | Name | Kind | Used by | Required? |
 |---|---|---|---|
-| `sonarqube-prod` (`SONAR_SERVICE_CONNECTION`) | Service connection (SonarQube) | `sast-sonarqube.yml` | Only if `enableSonar: true` (default) |
+| `sonarqube-prod` (`SONAR_SERVICE_CONNECTION`) | Service connection (SonarQube) | `sast-sonarqube.yml` | Only if `enableSonar: true` (default for dotnet/java/node/react; default **false** for generic — see its param comment) |
 | `devsecops-nvd` | Variable group, secret `NVD_API_KEY` ([free key](https://nvd.nist.gov/developers/request-an-api-key)) | `sca-dependency-check.yml` | Only if `enableDependencyCheck: true`. **Without this, expect 20-40+ min scans** — NVD rate-limits unauthenticated API calls hard. |
 | `devsecops-monitor-publisher` (`AZURE_MONITOR_SERVICE_CONNECTION`) | Service connection (Azure RM, workload-identity-federated) | `emit-telemetry.yml` | Only if `enableTelemetry: true` (default off) — see [reporting.md](reporting.md) |
 | Managed DevOps Pool (`managed-devops-pool` or your name) | Agent pool | every job | Always |

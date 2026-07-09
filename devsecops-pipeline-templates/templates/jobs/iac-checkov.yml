@@ -13,7 +13,12 @@ parameters:
 
 jobs:
   - job: iac_checkov_${{ parameters.scanProfile }}
-    displayName: '🏗️ Infrastructure Scan — Checkov [${{ parameters.scanProfile }}]'
+    # displayName deliberately doesn't say "Infrastructure"/"Terraform" -- this
+    # job runs identically for every stack (no `stack` param here at all). What
+    # it actually checks is entirely driven by the `frameworks` string the
+    # caller passes in: secrets + Dockerfile always, IaC frameworks
+    # (terraform/bicep/arm/kubernetes) only where those files happen to exist.
+    displayName: '🔍 Checkov — Secrets, Dockerfile & Config Scan [${{ parameters.scanProfile }}]'
     condition: and(succeeded(), or(eq('${{ parameters.scanProfile }}', 'fast'), eq(variables.runFullSecurityScan, 'True')))
     pool:
       name: ${{ parameters.agentPool.name }}

@@ -13,5 +13,6 @@ extends:
     # sonarProjectKey omitted -- auto-derived from <ADO project>-<repo name>
     buildCommand: ./build.sh
     testCommand: ./test.sh
-    enableSonar: false
+    # enableSonar omitted -- defaults to false for generic (see templates/pipelines/generic.yml).
+    # Set true once you know this repo's coverage tooling and pass testCommand accordingly.
     enableDependencyCheck: false

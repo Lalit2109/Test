@@ -25,9 +25,14 @@ parameters:
   - name: coverageReportPaths
     type: string
     default: ''
+  # Defaults to false here (unlike dotnet/java/node): "generic" means an unknown
+  # build tool, so there's no sane default testCommand that produces a coverage
+  # report. Sonar's quality gate requires new_coverage >= 70% -- left enabled
+  # with no coverage, every PR would fail it permanently. Set true (and pass a
+  # testCommand that emits coverage) once you know your repo's test tooling.
   - name: enableSonar
     type: boolean
-    default: true
+    default: false
   - name: enableSemgrep
     type: boolean
     default: true
