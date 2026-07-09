@@ -7,7 +7,7 @@ parameters:
 
 jobs:
   - job: iac_tfsec
-    displayName: 'IaC scan (tfsec) [full]'
+    displayName: '🏗️ Infrastructure Scan — tfsec [full]'
     condition: and(succeeded(), eq(variables.runFullSecurityScan, 'True'))
     pool:
       name: ${{ parameters.agentPool.name }}
@@ -28,7 +28,7 @@ jobs:
             --format sarif \
             --out "$(SARIF_DIR)/tfsec.sarif" \
             --soft-fail
-        displayName: 'Run tfsec'
+        displayName: '🏗️ Run tfsec Analysis'
 
       - template: ../steps/publish-sarif.yml
         parameters:

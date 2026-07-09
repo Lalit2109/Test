@@ -53,7 +53,7 @@ parameters:
     default: 'SecurityScan'
   - name: stageDisplayName
     type: string
-    default: 'Security scans (fast / full)'
+    default: '🛡️ Security Scans (Fast + Full)'
   - name: dependsOn
     type: object
     default: []
@@ -93,7 +93,7 @@ stages:
       # ---------- Full: PR + protected branches only ----------
       - ${{ if parameters.enableSemgrep }}:
           - job: sast_semgrep_full
-            displayName: 'SAST (Semgrep full ruleset) [full]'
+            displayName: '🧪 Static Analysis — Semgrep Full Ruleset [full]'
             condition: and(succeeded(), eq(variables.runFullSecurityScan, 'True'))
             pool:
               name: ${{ parameters.agentPool.name }}
@@ -112,7 +112,7 @@ stages:
                     --config="p/owasp-top-ten p/security-audit p/cwe-top-25" \
                     --sarif --sarif-output="$(SARIF_DIR)/semgrep-full.sarif" \
                     --metrics=off --error
-                displayName: 'Run Semgrep (full ruleset)'
+                displayName: '🧪 Run Semgrep — Full Ruleset'
               - template: ../steps/publish-sarif.yml
                 parameters:
                   scannerName: semgrep-full
@@ -164,7 +164,7 @@ stages:
               coverageReportPaths: ${{ parameters.coverageReportPaths }}
 
       - job: aggregate_reports
-        displayName: 'Aggregate SARIF + summary'
+        displayName: '📊 Security Findings Summary & Reporting'
         dependsOn:
           - ${{ if parameters.enableSecrets }}: secrets_gitleaks
           - ${{ if parameters.enableSemgrep }}: sast_semgrep
@@ -184,7 +184,7 @@ stages:
           - template: ../steps/checkout-sources.yml
           - download: current
             patterns: 'sarif-*/**'
-            displayName: 'Download SARIF artifacts'
+            displayName: '📥 Download SARIF Artifacts'
           - bash: |
               set -e
               mkdir -p "$(SARIF_DIR)"
@@ -192,10 +192,10 @@ stages:
               echo "runFullSecurityScan=$(runFullSecurityScan)"
               python3 "$(SCRIPTS_DIR)/summarize-sarif.py" "$(SARIF_DIR)" > "$(Build.ArtifactStagingDirectory)/security-summary.md"
               cat "$(Build.ArtifactStagingDirectory)/security-summary.md"
-            displayName: 'Generate security summary'
+            displayName: '📊 Generate Security Summary'
 
           - task: MicrosoftSecurityDevOps@1
-            displayName: 'Forward SARIF to Defender for DevOps'
+            displayName: '🛰️ Forward SARIF to Defender for DevOps'
             condition: always()
             inputs:
               categories: 'IaC,containers,secrets,code'
@@ -205,7 +205,7 @@ stages:
 
           - publish: '$(Build.ArtifactStagingDirectory)'
             artifact: 'security-bundle-$(Build.BuildId)'
-            displayName: 'Publish bundle (SARIF + summary)'
+            displayName: '📤 Publish Security Bundle (SARIF + Summary)'
 
           - ${{ if parameters.enableTelemetry }}:
               - template: ../steps/emit-telemetry.yml

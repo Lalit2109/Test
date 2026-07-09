@@ -15,7 +15,7 @@ parameters:
 
 stages:
   - stage: DAST
-    displayName: 'DAST (OWASP ZAP) [full]'
+    displayName: '🕷️ Dynamic Security Testing — OWASP ZAP [full]'
     dependsOn: ${{ parameters.dependsOn }}
     condition: and(succeeded(), eq(variables.runFullSecurityScan, 'True'))
     variables:

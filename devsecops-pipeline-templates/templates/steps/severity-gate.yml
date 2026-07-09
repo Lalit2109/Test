@@ -28,5 +28,5 @@ steps:
         --fail-on-fixed-only "${{ parameters.failOnFixedOnly }}" \
         --warn-only "${{ parameters.warnOnly }}" \
         --suppressions "${SRC_ROOT}/$(SUPPRESSIONS_FILE)"
-    displayName: 'Severity gate: ${{ parameters.scannerName }}'
+    displayName: '🚦 Severity Gate — ${{ parameters.scannerName }}'
     condition: always()

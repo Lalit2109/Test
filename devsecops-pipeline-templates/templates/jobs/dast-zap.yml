@@ -13,7 +13,7 @@ parameters:
 
 jobs:
   - job: dast_zap
-    displayName: 'DAST (OWASP ZAP ${{ parameters.scanType }}) [full]'
+    displayName: '🕷️ Dynamic Scan — OWASP ZAP (${{ parameters.scanType }}) [full]'
     pool:
       name: ${{ parameters.agentPool.name }}
       demands:
@@ -38,7 +38,7 @@ jobs:
             "$(REPORT_DIR)/zap/zap-report.json" \
             "$(SARIF_DIR)/zap.sarif" || true
           exit $rc
-        displayName: 'Run OWASP ZAP'
+        displayName: '🕷️ Run OWASP ZAP Scan'
 
       - template: ../steps/publish-sarif.yml
         parameters:

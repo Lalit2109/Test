@@ -13,7 +13,7 @@ parameters:
 
 jobs:
   - job: iac_checkov_${{ parameters.scanProfile }}
-    displayName: 'IaC scan (Checkov) [${{ parameters.scanProfile }}]'
+    displayName: '🏗️ Infrastructure Scan — Checkov [${{ parameters.scanProfile }}]'
     condition: and(succeeded(), or(eq('${{ parameters.scanProfile }}', 'fast'), eq(variables.runFullSecurityScan, 'True')))
     pool:
       name: ${{ parameters.agentPool.name }}
@@ -39,7 +39,7 @@ jobs:
           rc=$?
           mv "$(SARIF_DIR)/results_sarif.sarif" "$(SARIF_DIR)/checkov-${{ parameters.scanProfile }}.sarif" 2>/dev/null || true
           echo "##vso[task.setvariable variable=CHECKOV_RC]$rc"
-        displayName: 'Run Checkov'
+        displayName: '🏗️ Run Checkov Analysis'
 
       - template: ../steps/publish-sarif.yml
         parameters:

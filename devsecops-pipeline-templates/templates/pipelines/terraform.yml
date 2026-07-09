@@ -57,11 +57,12 @@ stages:
       enableTfsec: true
 
   - stage: TerraformPlan
-    displayName: 'Terraform plan [full]'
+    displayName: '📝 Terraform Plan [full]'
     dependsOn: [SecurityScan]
     condition: and(succeeded(), eq(variables.runFullSecurityScan, 'True'))
     jobs:
       - job: plan
+        displayName: '📝 Generate Terraform Plan'
         pool:
           name: ${{ parameters.agentPool.name }}
           demands:
@@ -70,11 +71,12 @@ stages:
           - template: ../steps/checkout-sources.yml
 
           - task: TerraformInstaller@1
+            displayName: '🧰 Install Terraform'
             inputs:
               terraformVersion: ${{ parameters.terraformVersion }}
 
           - task: AzureCLI@2
-            displayName: 'Terraform init + plan'
+            displayName: '📝 Terraform Init + Plan'
             inputs:
               azureSubscription: ${{ parameters.backendServiceConnection }}
               scriptType: bash
@@ -91,13 +93,15 @@ stages:
 
           - publish: '$(Build.SourcesDirectory)/${{ parameters.sourcePath }}/${{ parameters.workingDirectory }}/tfplan'
             artifact: 'tfplan-$(Build.BuildId)'
+            displayName: '📤 Publish Terraform Plan Artifact'
 
   - stage: TerraformApply
-    displayName: 'Terraform apply (${{ parameters.deployEnvironment }}) [full]'
+    displayName: '🚀 Terraform Apply — ${{ parameters.deployEnvironment }} [full]'
     dependsOn: [TerraformPlan]
     condition: and(succeeded(), eq(variables.runFullSecurityScan, 'True'), eq(variables['Build.SourceBranch'], 'refs/heads/main'))
     jobs:
       - deployment: apply
+        displayName: '🚀 Apply Terraform Plan'
         pool:
           name: ${{ parameters.agentPool.name }}
           demands:
@@ -109,10 +113,13 @@ stages:
               steps:
                 - download: current
                   artifact: 'tfplan-$(Build.BuildId)'
+                  displayName: '📥 Download Terraform Plan'
                 - task: TerraformInstaller@1
+                  displayName: '🧰 Install Terraform'
                   inputs:
                     terraformVersion: ${{ parameters.terraformVersion }}
                 - task: AzureCLI@2
+                  displayName: '🚀 Terraform Apply'
                   inputs:
                     azureSubscription: ${{ parameters.backendServiceConnection }}
                     scriptType: bash

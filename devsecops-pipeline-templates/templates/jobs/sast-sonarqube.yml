@@ -25,7 +25,7 @@ parameters:
 
 jobs:
   - job: sast_sonarqube
-    displayName: 'SAST (SonarQube) + Quality Gate [full]'
+    displayName: '📊 Code Quality & Security Gate — SonarQube [full]'
     condition: and(succeeded(), eq(variables.runFullSecurityScan, 'True'))
     pool:
       name: ${{ parameters.agentPool.name }}
@@ -49,11 +49,11 @@ jobs:
           echo "##vso[task.setvariable variable=SONAR_PROJECT_KEY]$KEY"
           echo "##vso[task.setvariable variable=SONAR_PROJECT_NAME]$NAME"
           echo "Resolved Sonar project: key=$KEY name=$NAME"
-        displayName: 'Resolve Sonar project key/name'
+        displayName: '🔎 Resolve Sonar Project Key/Name'
 
       - ${{ if eq(parameters.stack, 'dotnet') }}:
           - task: SonarQubePrepare@7
-            displayName: 'SonarQube: Prepare (dotnet)'
+            displayName: '📊 SonarQube Prepare (.NET)'
             inputs:
               SonarQube: '$(SONAR_SERVICE_CONNECTION)'
               scannerMode: 'dotnet'
@@ -69,7 +69,7 @@ jobs:
 
       - ${{ if ne(parameters.stack, 'dotnet') }}:
           - task: SonarQubePrepare@7
-            displayName: 'SonarQube: Prepare (cli)'
+            displayName: '📊 SonarQube Prepare (CLI)'
             inputs:
               SonarQube: '$(SONAR_SERVICE_CONNECTION)'
               scannerMode: 'cli'
@@ -90,19 +90,19 @@ jobs:
               set -e
               cd "$(Build.SourcesDirectory)/${{ parameters.sourcePath }}"
               ${{ parameters.buildCommand }}
-            displayName: 'Build for analysis'
+            displayName: '🔨 Build for Analysis'
 
       - ${{ if ne(parameters.testCommand, '') }}:
           - bash: |
               set -e
               cd "$(Build.SourcesDirectory)/${{ parameters.sourcePath }}"
               ${{ parameters.testCommand }}
-            displayName: 'Tests with coverage'
+            displayName: '🧪 Run Tests with Coverage'
 
       - task: SonarQubeAnalyze@7
-        displayName: 'SonarQube: Run analysis'
+        displayName: '📊 SonarQube Analysis'
 
       - task: SonarQubePublish@7
-        displayName: 'SonarQube: Publish + wait on quality gate'
+        displayName: '🚦 SonarQube Quality Gate'
         inputs:
           pollingTimeoutSec: '$(SONAR_QUALITY_GATE_TIMEOUT)'

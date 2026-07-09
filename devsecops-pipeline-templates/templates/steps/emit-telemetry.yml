@@ -8,7 +8,7 @@ parameters:
 
 steps:
   - task: AzureCLI@2
-    displayName: 'Get Azure Monitor ingestion token'
+    displayName: '🔐 Get Azure Monitor Token'
     condition: always()
     inputs:
       azureSubscription: '$(AZURE_MONITOR_SERVICE_CONNECTION)'
@@ -41,6 +41,6 @@ steps:
         --tier "$TIER" \
         --commit "$(Build.SourceVersion)" \
         --build-reason "$(Build.Reason)"
-    displayName: 'Emit DevSecOps telemetry to Log Analytics'
+    displayName: '📡 Emit Telemetry to Log Analytics'
     condition: always()
     continueOnError: true

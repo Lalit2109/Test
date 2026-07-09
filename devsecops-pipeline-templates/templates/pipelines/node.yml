@@ -117,13 +117,14 @@ stages:
   #         dockerfile: ${{ parameters.dockerfile }}
 
   - stage: Deploy
-    displayName: 'Deploy to ${{ parameters.deployEnvironment }} [full]'
+    displayName: '🚀 Deploy to ${{ parameters.deployEnvironment }} [full]'
     dependsOn:
       - SecurityScan
       # - ${{ if ne(parameters.dockerImageName, '') }}: ContainerBuildScan  # no containers
     condition: and(succeeded(), eq(variables.runFullSecurityScan, 'True'), eq(variables['Build.SourceBranch'], 'refs/heads/main'))
     jobs:
       - deployment: deploy
+        displayName: '🚀 Deploy ${{ parameters.projectName }}'
         pool:
           name: ${{ parameters.agentPool.name }}
           demands:
@@ -135,6 +136,7 @@ stages:
               steps:
                 - template: ../steps/checkout-sources.yml
                 - bash: echo "TODO consumer override -- deploy ${{ parameters.projectName }} to ${{ parameters.deployEnvironment }}"
+                  displayName: '🚧 Placeholder Deploy'
 
   - ${{ if ne(parameters.dastTargetUrl, '') }}:
       - template: ../stages/dast.yml

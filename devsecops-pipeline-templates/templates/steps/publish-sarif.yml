@@ -18,10 +18,10 @@ steps:
       else
         echo "##[warning]No SARIF produced by ${{ parameters.scannerName }} at $SRC"
       fi
-    displayName: 'Publish SARIF: ${{ parameters.scannerName }}'
+    displayName: '📤 Publish SARIF — ${{ parameters.scannerName }}'
     condition: always()
 
   - publish: '$(SARIF_DIR)/${{ parameters.scannerName }}.sarif'
     artifact: 'sarif-${{ parameters.scannerName }}-$(System.JobAttempt)'
-    displayName: 'Upload SARIF artifact: ${{ parameters.scannerName }}'
+    displayName: '📤 Upload SARIF Artifact — ${{ parameters.scannerName }}'
     condition: and(always(), ne(variables['Build.Reason'], 'PullRequest'))

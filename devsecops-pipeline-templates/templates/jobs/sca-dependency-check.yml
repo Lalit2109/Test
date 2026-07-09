@@ -9,7 +9,7 @@ parameters:
 
 jobs:
   - job: sca_dependency_check
-    displayName: 'SCA (OWASP Dependency-Check) [full]'
+    displayName: '📦 Dependency Scan — OWASP Dependency-Check [full]'
     condition: and(succeeded(), eq(variables.runFullSecurityScan, 'True'))
     pool:
       name: ${{ parameters.agentPool.name }}
@@ -28,10 +28,10 @@ jobs:
           tools: [dependency-check]
 
       - bash: echo "##vso[task.setvariable variable=DC_CACHE_WEEK]$(date +%G-W%V)"
-        displayName: 'Compute weekly cache key'
+        displayName: '🗓️ Compute Weekly Cache Key'
 
       - task: Cache@2
-        displayName: 'Cache Dependency-Check NVD database'
+        displayName: '💾 Cache NVD Database'
         inputs:
           # Rotates weekly so the cached CVE data doesn't go stale indefinitely, while still
           # avoiding a full re-download/update on every single run.
@@ -61,7 +61,7 @@ jobs:
             --suppression "$(POLICIES_DIR)/dc-suppressions.xml" || rc=$?
           cp "$(REPORT_DIR)/dependency-check/dependency-check-report.sarif" "$(SARIF_DIR)/dependency-check.sarif" 2>/dev/null || true
           exit ${rc:-0}
-        displayName: 'Run OWASP Dependency-Check'
+        displayName: '📦 Run OWASP Dependency-Check'
 
       - template: ../steps/publish-sarif.yml
         parameters:

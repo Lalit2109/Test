@@ -13,7 +13,7 @@
 #
 # jobs:
 #   - job: container_trivy
-#     displayName: 'Container scan (Trivy image) [Tier 2]'
+#     displayName: '🐳 Container Image Scan — Trivy [Tier 2]'
 #     pool:
 #       name: ${{ parameters.agentPool.name }}
 #       demands:
@@ -26,7 +26,7 @@
 #           tools: [trivy]
 #
 #       - task: AzureCLI@2
-#         displayName: 'ACR login'
+#         displayName: '🔐 ACR Login'
 #         inputs:
 #           azureSubscription: '$(ACR_SERVICE_CONNECTION)'
 #           scriptType: bash
@@ -48,7 +48,7 @@
 #             --format json \
 #             --output "$(REPORT_DIR)/trivy-image.json" \
 #             "${{ parameters.imageRef }}"
-#         displayName: 'Run Trivy image scan'
+#         displayName: '🐳 Run Trivy Image Scan'
 #
 #       - template: ../steps/publish-sarif.yml
 #         parameters:

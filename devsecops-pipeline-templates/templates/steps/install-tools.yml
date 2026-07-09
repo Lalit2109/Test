@@ -44,4 +44,4 @@ steps:
       for t in gitleaks trivy semgrep checkov tfsec syft cosign; do
         if need "$t"; then echo "$t: $($t --version 2>&1 | head -n1)"; fi
       done
-    displayName: 'Install security tools'
+    displayName: '🧰 Install Security Scanning Tools'

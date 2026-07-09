@@ -15,13 +15,13 @@ parameters:
 steps:
   - checkout: self
     fetchDepth: ${{ parameters.fetchDepth }}
-    displayName: 'Checkout application repository'
+    displayName: '📥 Checkout Application Source'
 
   - ${{ if not(parameters.skipPlatformCheckout) }}:
       - checkout: ${{ parameters.platformRepoResource }}
         path: ${{ parameters.platformCheckoutPath }}
         fetchDepth: 1
-        displayName: 'Checkout platform templates (scripts, policies)'
+        displayName: '📥 Checkout Platform Templates'
 
       - bash: |
           set -e
@@ -33,4 +33,4 @@ steps:
               exit 1
             fi
           done
-        displayName: 'Verify platform checkout'
+        displayName: '✅ Verify Platform Checkout'

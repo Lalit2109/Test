@@ -10,7 +10,7 @@ parameters:
 
 jobs:
   - job: sast_semgrep
-    displayName: 'SAST (Semgrep) [fast]'
+    displayName: '🧪 Static Analysis — Semgrep Quick Rules [fast]'
     pool:
       name: ${{ parameters.agentPool.name }}
       demands:
@@ -33,7 +33,7 @@ jobs:
             --error
           rc=$?
           echo "##vso[task.setvariable variable=SEMGREP_RC]$rc"
-        displayName: 'Run Semgrep'
+        displayName: '🧪 Run Semgrep Analysis'
 
       - template: ../steps/publish-sarif.yml
         parameters:

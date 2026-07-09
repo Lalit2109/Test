@@ -13,7 +13,7 @@
 #
 # jobs:
 #   - job: sbom_syft_cosign
-#     displayName: 'SBOM (Syft) + sign (cosign) [Tier 2]'
+#     displayName: '🔏 SBOM Generation & Image Signing — Syft + cosign [Tier 2]'
 #     pool:
 #       name: ${{ parameters.agentPool.name }}
 #       demands:
@@ -26,7 +26,7 @@
 #           tools: [syft, cosign]
 #
 #       - task: AzureCLI@2
-#         displayName: 'ACR login'
+#         displayName: '🔐 ACR Login'
 #         inputs:
 #           azureSubscription: '$(ACR_SERVICE_CONNECTION)'
 #           scriptType: bash
@@ -40,10 +40,10 @@
 #           SAFE_NAME=$(echo "$IMG" | tr '/:' '__')
 #           syft "$IMG" -o cyclonedx-json="$(SBOM_DIR)/${SAFE_NAME}.cyclonedx.json"
 #           syft "$IMG" -o spdx-json="$(SBOM_DIR)/${SAFE_NAME}.spdx.json"
-#         displayName: 'Generate SBOM'
+#         displayName: '🔏 Generate SBOM'
 #
 #       - task: AzureKeyVault@2
-#         displayName: 'Fetch cosign signing key'
+#         displayName: '🔐 Fetch Cosign Signing Key'
 #         inputs:
 #           azureSubscription: '$(ACR_SERVICE_CONNECTION)'
 #           KeyVaultName: '$(COSIGN_KEY_VAULT)'
@@ -60,8 +60,8 @@
 #           cosign attest --predicate "$(SBOM_DIR)/${SAFE_NAME}.cyclonedx.json" \
 #             --type cyclonedx --key /tmp/cosign.key --yes "$IMG"
 #           rm -f /tmp/cosign.key
-#         displayName: 'Sign image + attach SBOM attestation'
+#         displayName: '🔏 Sign Image & Attach SBOM'
 #
 #       - publish: '$(SBOM_DIR)'
 #         artifact: 'sbom-$(Build.BuildId)'
-#         displayName: 'Publish SBOM artifact'
+#         displayName: '📤 Publish SBOM Artifact'

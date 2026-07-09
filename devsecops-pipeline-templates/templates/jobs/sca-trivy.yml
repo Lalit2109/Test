@@ -7,7 +7,7 @@ parameters:
 
 jobs:
   - job: sca_trivy
-    displayName: 'SCA (Trivy fs) [full]'
+    displayName: '📦 Dependency Scan — Trivy (Vulns, License, Misconfig) [full]'
     condition: and(succeeded(), eq(variables.runFullSecurityScan, 'True'))
     pool:
       name: ${{ parameters.agentPool.name }}
@@ -37,7 +37,7 @@ jobs:
             --format json \
             --output "$(REPORT_DIR)/trivy-fs.json" \
             "$(Build.SourcesDirectory)/${{ parameters.sourcePath }}"
-        displayName: 'Run Trivy fs (vuln + license + misconfig)'
+        displayName: '📦 Run Trivy Filesystem Scan'
 
       - template: ../steps/publish-sarif.yml
         parameters:
