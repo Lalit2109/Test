@@ -9,6 +9,61 @@
       "name": "text - title"
     },
     {
+      "type": 1,
+      "content": {
+        "json": "## Impact scorecard\nAll-time cumulative, not filtered by the time-range picker below — this is the section to screenshot for stakeholder updates. \"Distinct\" = deduplicated by `Fingerprint` (repo+scanner+rule+file+line), so a secret caught on 40 consecutive builds until it's fixed counts once, not 40 times. Fleet coverage figures (repos onboarded, compliant %) come from `DevSecOpsCompliance_CL`, which covers every repo in the org regardless of telemetry opt-in; the \"caught\" figures come from `DevSecOpsFindings_CL`, which only covers repos with `enableTelemetry: true`."
+      },
+      "name": "text - impact header"
+    },
+    {
+      "type": 3,
+      "content": {
+        "version": "KqlItem/1.0",
+        "query": "let RepoStatus = DevSecOpsCompliance_CL\n| summarize arg_max(TimeGenerated, *) by RepoName;\nlet TotalRepos = toscalar(RepoStatus | summarize count());\nlet CompliantRepos = toscalar(RepoStatus | summarize countif(Status == 'compliant'));\nlet CompliantPct = round(100.0 * CompliantRepos / max_of(TotalRepos, 1), 1);\nlet Secrets = toscalar(DevSecOpsFindings_CL | where Scanner == 'gitleaks' | summarize dcount(Fingerprint));\nlet CritHigh = toscalar(DevSecOpsFindings_CL | where Severity in ('CRITICAL','HIGH') | summarize dcount(Fingerprint));\nlet AllFindings = toscalar(DevSecOpsFindings_CL | summarize dcount(Fingerprint));\nlet ScannedRepos = toscalar(DevSecOpsScans_CL | summarize dcount(RepoName));\nunion\n  (print Metric='Repos tracked (compliance report)', Value=tostring(TotalRepos)),\n  (print Metric='Fleet compliant', Value=strcat(tostring(CompliantRepos), ' (', tostring(CompliantPct), '%)')),\n  (print Metric='Repos sending scan telemetry', Value=tostring(ScannedRepos)),\n  (print Metric='Distinct secret leaks caught (Gitleaks, all-time)', Value=tostring(Secrets)),\n  (print Metric='Distinct Critical/High findings caught (all-time)', Value=tostring(CritHigh)),\n  (print Metric='Distinct findings caught, all scanners (all-time)', Value=tostring(AllFindings))",
+        "size": 3,
+        "timeContext": { "durationMs": 315360000000 },
+        "queryType": 0,
+        "resourceType": "microsoft.operationalinsights/workspaces",
+        "crossComponentResources": [ "${workspace_id}" ],
+        "visualization": "table",
+        "gridSettings": {
+          "formatters": [
+            { "columnMatch": "Metric", "formatter": 0 },
+            { "columnMatch": "Value", "formatter": 0 }
+          ]
+        }
+      },
+      "name": "query - impact scorecard"
+    },
+    {
+      "type": 3,
+      "content": {
+        "version": "KqlItem/1.0",
+        "query": "DevSecOpsCompliance_CL\n| summarize FirstSeen = min(TimeGenerated) by RepoName\n| summarize Onboarded = count() by bin(FirstSeen, 7d)\n| order by FirstSeen asc\n| extend CumulativeRepos = row_cumsum(Onboarded)\n| project TimeGenerated = FirstSeen, CumulativeRepos",
+        "size": 0,
+        "timeContext": { "durationMs": 315360000000 },
+        "queryType": 0,
+        "resourceType": "microsoft.operationalinsights/workspaces",
+        "crossComponentResources": [ "${workspace_id}" ],
+        "visualization": "timechart"
+      },
+      "name": "query - onboarding growth"
+    },
+    {
+      "type": 3,
+      "content": {
+        "version": "KqlItem/1.0",
+        "query": "DevSecOpsFindings_CL\n| summarize FirstSeen = min(TimeGenerated) by Fingerprint, Scanner\n| summarize NewDistinctFindings = count() by bin(FirstSeen, 7d), Scanner\n| order by FirstSeen asc",
+        "size": 0,
+        "timeContext": { "durationMs": 315360000000 },
+        "queryType": 0,
+        "resourceType": "microsoft.operationalinsights/workspaces",
+        "crossComponentResources": [ "${workspace_id}" ],
+        "visualization": "timechart"
+      },
+      "name": "query - findings caught over time by scanner"
+    },
+    {
       "type": 9,
       "content": {
         "version": "KqlParameterItem/1.0",

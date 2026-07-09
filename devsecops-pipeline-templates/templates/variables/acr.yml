@@ -1,6 +1,15 @@
-variables:
-  ACR_NAME: 'platformacr'
-  ACR_LOGIN_SERVER: 'platformacr.azurecr.io'
-  ACR_SERVICE_CONNECTION: 'acr-platform'
-  COSIGN_KEY_VAULT: 'kv-platform-signing'
-  COSIGN_KEY_NAME: 'cosign-prod'
+# ==============================================================================
+# DISABLED: this organization does not build, push, or scan containers.
+# Commented out (not deleted) so it can be restored if that changes later.
+# Call sites are also commented out in templates/stages/container-and-sbom.yml,
+# templates/jobs/container-trivy.yml, templates/jobs/sbom-syft-cosign.yml, and
+# the `dockerImageName`/`dockerfile` parameters + ContainerBuildScan stage
+# inclusion in templates/pipelines/{dotnet,java,node,generic,react}.yml.
+# ==============================================================================
+#
+# variables:
+#   ACR_NAME: 'platformacr'
+#   ACR_LOGIN_SERVER: 'platformacr.azurecr.io'
+#   ACR_SERVICE_CONNECTION: 'acr-platform'
+#   COSIGN_KEY_VAULT: 'kv-platform-signing'
+#   COSIGN_KEY_NAME: 'cosign-prod'

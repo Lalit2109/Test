@@ -55,10 +55,10 @@ These must exist in Azure DevOps (org/project level) before *any* consumer pipel
 | Name | Kind | Used by | Required? |
 |---|---|---|---|
 | `sonarqube-prod` (`SONAR_SERVICE_CONNECTION`) | Service connection (SonarQube) | `sast-sonarqube.yml` | Only if `enableSonar: true` (default) |
-| `acr-platform` (`ACR_SERVICE_CONNECTION`) | Service connection (Azure RM, ACR push) | `container-and-sbom.yml`, `container-trivy.yml`, `sbom-syft-cosign.yml` | Only if `dockerImageName` is set |
-| `kv-platform-signing` (`COSIGN_KEY_VAULT`) | Key Vault, reachable via the ACR service connection | `sbom-syft-cosign.yml` | Only if `dockerImageName` is set |
 | `devsecops-nvd` | Variable group, secret `NVD_API_KEY` ([free key](https://nvd.nist.gov/developers/request-an-api-key)) | `sca-dependency-check.yml` | Only if `enableDependencyCheck: true`. **Without this, expect 20-40+ min scans** — NVD rate-limits unauthenticated API calls hard. |
 | `devsecops-monitor-publisher` (`AZURE_MONITOR_SERVICE_CONNECTION`) | Service connection (Azure RM, workload-identity-federated) | `emit-telemetry.yml` | Only if `enableTelemetry: true` (default off) — see [reporting.md](reporting.md) |
 | Managed DevOps Pool (`managed-devops-pool` or your name) | Agent pool | every job | Always |
 
-Actual values live in `templates/variables/sonarqube.yml` and `templates/variables/acr.yml` — the names above are the shipped defaults; the platform team edits those files to point at real service connections, consumers never see them.
+Actual values live in `templates/variables/sonarqube.yml` — the names above are the shipped defaults; the platform team edits that file to point at a real service connection, consumers never see it.
+
+**Container build/scan/SBOM/sign is disabled** (this org doesn't build or ship containers). `acr-platform` (`ACR_SERVICE_CONNECTION`) and `kv-platform-signing` (`COSIGN_KEY_VAULT`) are not needed — `templates/variables/acr.yml`, `templates/stages/container-and-sbom.yml`, `templates/jobs/container-trivy.yml`, and `templates/jobs/sbom-syft-cosign.yml` are all commented out, along with the `dockerImageName`/`dockerfile` parameters on every pipeline template. Restore all of them together if that changes.

@@ -35,12 +35,16 @@ parameters:
   - name: coverageReportPaths
     type: string
     default: 'coverage/lcov.info'
-  - name: dockerImageName
-    type: string
-    default: ''
-  - name: dockerfile
-    type: string
-    default: 'Dockerfile'
+  # dockerImageName/dockerfile: commented out -- no containers here. See
+  # templates/stages/container-and-sbom.yml for why. Restore both this and
+  # the ContainerBuildScan stage below together if that changes. Note:
+  # react.yml forwards dockerImageName into this file -- keep both in sync.
+  # - name: dockerImageName
+  #   type: string
+  #   default: ''
+  # - name: dockerfile
+  #   type: string
+  #   default: 'Dockerfile'
   - name: deployEnvironment
     type: string
     default: 'dev'
@@ -51,7 +55,7 @@ parameters:
 variables:
   - template: ../variables/common.yml
   - template: ../variables/sonarqube.yml
-  - template: ../variables/acr.yml
+  # - template: ../variables/acr.yml  # commented out -- no containers, see below
   - name: resolvedInstall
     ${{ if ne(parameters.installCommand, '') }}:
       value: ${{ parameters.installCommand }}
@@ -101,19 +105,22 @@ stages:
       testCommand: '$(resolvedTest)'
       coverageReportPaths: ${{ parameters.coverageReportPaths }}
 
-  - ${{ if ne(parameters.dockerImageName, '') }}:
-      - template: ../stages/container-and-sbom.yml
-        parameters:
-          agentPool: ${{ parameters.agentPool }}
-          sourcePath: ${{ parameters.sourcePath }}
-          dockerImageName: ${{ parameters.dockerImageName }}
-          dockerfile: ${{ parameters.dockerfile }}
+  # Container build/scan/SBOM/sign: commented out -- no containers here.
+  # Restore alongside the dockerImageName/dockerfile parameters above and
+  # the ContainerBuildScan dependsOn entry below if that changes.
+  # - ${{ if ne(parameters.dockerImageName, '') }}:
+  #     - template: ../stages/container-and-sbom.yml
+  #       parameters:
+  #         agentPool: ${{ parameters.agentPool }}
+  #         sourcePath: ${{ parameters.sourcePath }}
+  #         dockerImageName: ${{ parameters.dockerImageName }}
+  #         dockerfile: ${{ parameters.dockerfile }}
 
   - stage: Deploy
     displayName: 'Deploy to ${{ parameters.deployEnvironment }} [full]'
     dependsOn:
       - SecurityScan
-      - ${{ if ne(parameters.dockerImageName, '') }}: ContainerBuildScan
+      # - ${{ if ne(parameters.dockerImageName, '') }}: ContainerBuildScan  # no containers
     condition: and(succeeded(), eq(variables.runFullSecurityScan, 'True'), eq(variables['Build.SourceBranch'], 'refs/heads/main'))
     jobs:
       - deployment: deploy

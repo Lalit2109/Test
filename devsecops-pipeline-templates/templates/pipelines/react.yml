@@ -31,9 +31,11 @@ parameters:
   - name: coverageReportPaths
     type: string
     default: 'coverage/lcov.info'
-  - name: dockerImageName
-    type: string
-    default: ''
+  # dockerImageName: commented out -- no containers here (node.yml's own
+  # dockerImageName param is also commented out; see container-and-sbom.yml).
+  # - name: dockerImageName
+  #   type: string
+  #   default: ''
   - name: deployEnvironment
     type: string
     default: 'dev'
@@ -54,6 +56,6 @@ extends:
     buildCommand: ${{ parameters.buildCommand }}
     testCommand: ${{ parameters.testCommand }}
     coverageReportPaths: ${{ parameters.coverageReportPaths }}
-    dockerImageName: ${{ parameters.dockerImageName }}
+    # dockerImageName: commented out -- no containers, see above
     deployEnvironment: ${{ parameters.deployEnvironment }}
     dastTargetUrl: ${{ parameters.dastTargetUrl }}
