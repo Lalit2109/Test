@@ -130,7 +130,8 @@ stages:
               agentPool: ${{ parameters.agentPool }}
               sourcePath: ${{ parameters.sourcePath }}
               scanProfile: full
-              frameworks: 'terraform,bicep,arm,kubernetes,dockerfile,github_actions,secrets'
+              # azure_pipelines, not github_actions -- this org's CI is Azure Pipelines only.
+              frameworks: 'terraform,bicep,arm,kubernetes,dockerfile,azure_pipelines,secrets'
 
       - ${{ if and(parameters.enableTfsec, eq(parameters.stack, 'terraform')) }}:
           - template: ../jobs/iac-tfsec.yml
