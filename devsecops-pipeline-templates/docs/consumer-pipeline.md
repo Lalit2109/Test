@@ -25,6 +25,30 @@ Rules:
 - `name` is your Azure DevOps project and repo path for this platform repository.
 - Pin `ref` to a tag; bump when the platform team releases a new version.
 
+## Already have a build/package/deploy pipeline?
+
+Don't switch to the whole-pipeline form above — it would fight with your existing Build/Deploy stages. Instead, keep your own `azure-pipelines.yml` (your own `trigger`/`pr`, your own Build and Deploy stages) and insert just the `SecurityScan` **stage**:
+
+```yaml
+stages:
+  - stage: Build
+    jobs: [ ... ]          # your existing build/package, untouched
+
+  - template: templates/stages/security-scan.yml@devsecops-templates
+    parameters:
+      agentPool: { name: managed-devops-pool, linuxImage: ubuntu-22.04, windowsImage: windows-2025 }
+      sourcePath: .
+      stack: node
+      projectName: my-service
+      dependsOn: [Build]
+
+  - stage: Deploy
+    dependsOn: [Build, SecurityScan]   # gate your existing deploy on scan results
+    jobs: [ ... ]          # your existing deploy, untouched
+```
+
+The `resources.repositories` block, `.security/suppressions.yml`, and branch-policy setup are all the same as the whole-pipeline form. Full worked example: [docs/examples/node-existing-pipeline.azure-pipelines.yml](examples/node-existing-pipeline.azure-pipelines.yml).
+
 ## First run
 
 Authorize the `devsecops-templates` repository when Azure DevOps prompts (YAML pipeline resource authorization).

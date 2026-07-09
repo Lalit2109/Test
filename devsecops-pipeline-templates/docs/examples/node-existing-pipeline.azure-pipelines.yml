@@ -1,0 +1,98 @@
+# Example: Node.js repo that ALREADY has its own build/package/deploy pipeline.
+# Unlike node.azure-pipelines.yml (which extends the whole platform pipeline),
+# this only pulls in the SecurityScan *stage* -- Build and Deploy below are
+# this team's own, completely unmodified. Use this pattern when a team already
+# owns a working pipeline and you just need to add security scanning to it.
+#
+# Also needed (not shown here): a `.security/suppressions.yml` at repo root,
+# and branch policy applied via scripts/apply-branch-policy.ps1. See
+# docs/consumer-pipeline.md.
+
+resources:
+  repositories:
+    - repository: devsecops-templates
+      type: git
+      name: Platform/devsecops-pipeline-templates
+      ref: refs/tags/v1
+
+trigger:
+  branches:
+    include: ['*']
+  paths:
+    exclude:
+      - docs/**
+      - '**/*.md'
+
+pr:
+  branches:
+    include: [main, develop]
+  paths:
+    exclude:
+      - docs/**
+      - '**/*.md'
+
+stages:
+  # ---- Team-owned: existing build/package, untouched ----
+  - stage: Build
+    jobs:
+      - job: build_and_test
+        pool:
+          name: managed-devops-pool
+          demands:
+            - ImageOverride -equals ubuntu-22.04
+        steps:
+          - checkout: self
+          - task: NodeTool@0
+            inputs:
+              versionSpec: '20.x'
+          - script: npm ci
+            displayName: 'npm ci'
+          - script: npm run build
+            displayName: 'npm run build'
+          - script: npm test -- --coverage
+            displayName: 'npm test'
+          - publish: '$(Build.SourcesDirectory)/dist'
+            artifact: 'app-$(Build.BuildId)'
+
+  # ---- Platform-owned: security scanning (the only platform-managed part) ----
+  - template: templates/stages/security-scan.yml@devsecops-templates
+    parameters:
+      agentPool:
+        name: managed-devops-pool
+        linuxImage: ubuntu-22.04
+        windowsImage: windows-2025
+      sourcePath: .
+      stack: node
+      projectName: payments-svc
+      dependsOn: [Build]
+      # sonarProjectKey omitted -- auto-derived from <ADO project>-<repo name>
+      # Re-run build+test here so SonarQube's analysis job (a separate agent,
+      # separate workspace from the Build stage above) has real coverage data.
+      buildCommand: |
+        npm ci
+        npm run build
+      testCommand: 'npm test -- --coverage'
+      coverageReportPaths: 'coverage/lcov.info'
+
+  # ---- Team-owned: existing deploy, gated on the platform's scan results ----
+  - stage: Deploy
+    dependsOn: [Build, SecurityScan]
+    condition: and(succeeded(), eq(variables['Build.SourceBranch'], 'refs/heads/main'))
+    jobs:
+      - deployment: deploy
+        pool:
+          name: managed-devops-pool
+          demands:
+            - ImageOverride -equals ubuntu-22.04
+        environment: 'dev'
+        strategy:
+          runOnce:
+            deploy:
+              steps:
+                - download: current
+                  artifact: 'app-$(Build.BuildId)'
+                - task: AzureWebApp@1
+                  inputs:
+                    azureSubscription: az-dev
+                    appName: payments-svc-dev
+                    package: '$(Pipeline.Workspace)/app-$(Build.BuildId)'
