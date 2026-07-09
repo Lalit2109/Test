@@ -1,7 +1,7 @@
 # infra/monitoring — DevSecOps reporting plane
 
-Terraform, not Bicep (unlike `infra/sonarqube/`) — this targets an **existing**
-Log Analytics workspace you already own; it never creates the workspace.
+Terraform, not Bicep — this targets an **existing** Log Analytics workspace
+you already own; it never creates the workspace.
 
 ## What it creates
 
