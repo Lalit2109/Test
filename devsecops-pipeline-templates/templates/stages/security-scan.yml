@@ -225,6 +225,20 @@ stages:
               publish: true
             continueOnError: true
 
+          # Publishes our own scanners' SARIF (Gitleaks, Checkov, tfsec, Trivy, Semgrep,
+          # Dependency-Check if enabled) into the SAME CodeAnalysisLogs artifact MSDO just
+          # published above, so they show up as extra rows in the pipeline's "Scans" tab
+          # (via the free "SARIF SAST Scans Tab" marketplace extension) next to MSDO's own
+          # bandit/eslint/binskim/checkov/iacfilescanner findings. This is Microsoft's own
+          # documented pattern for multiple tools contributing to one CodeAnalysisLogs
+          # artifact -- see https://learn.microsoft.com/azure/defender-for-cloud/configure-azure-devops-extension
+          # ("Uploading findings from third-party security tools"). No GHAS/Defender for
+          # Cloud purchase required for the Scans tab itself, only for cloud-side ingestion.
+          - publish: '$(SARIF_DIR)'
+            artifact: 'CodeAnalysisLogs'
+            displayName: '📤 Publish SARIF to Scans Tab (CodeAnalysisLogs)'
+            condition: always()
+
           - publish: '$(Build.ArtifactStagingDirectory)'
             artifact: 'security-bundle-$(Build.BuildId)'
             displayName: '📤 Publish Security Bundle (SARIF + Summary)'
