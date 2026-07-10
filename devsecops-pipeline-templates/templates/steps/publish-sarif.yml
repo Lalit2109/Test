@@ -24,4 +24,4 @@ steps:
   - publish: '$(SARIF_DIR)/${{ parameters.scannerName }}.sarif'
     artifact: 'sarif-${{ parameters.scannerName }}-$(System.JobAttempt)'
     displayName: '📤 Upload SARIF Artifact — ${{ parameters.scannerName }}'
-    condition: and(always(), ne(variables['Build.Reason'], 'PullRequest'))
+    condition: always()
