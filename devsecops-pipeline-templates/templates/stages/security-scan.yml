@@ -234,10 +234,19 @@ stages:
           # artifact -- see https://learn.microsoft.com/azure/defender-for-cloud/configure-azure-devops-extension
           # ("Uploading findings from third-party security tools"). No GHAS/Defender for
           # Cloud purchase required for the Scans tab itself, only for cloud-side ingestion.
-          - publish: '$(SARIF_DIR)'
-            artifact: 'CodeAnalysisLogs'
+          # MUST use the classic PublishBuildArtifacts@1 task, not the `- publish:` shorthand:
+          # the shorthand compiles to PublishPipelineArtifact@1, which uses the newer Pipeline
+          # Artifacts store and enforces unique names per run -- it fails with "CodeAnalysisLogs
+          # already exists" since MSDO's own publish above already claimed that name.
+          # PublishBuildArtifacts@1 uses the older container-based store, which is exactly what
+          # lets multiple steps contribute to one same-named artifact (confirmed live).
+          - task: PublishBuildArtifacts@1
             displayName: '📤 Publish SARIF to Scans Tab (CodeAnalysisLogs)'
             condition: always()
+            inputs:
+              PathtoPublish: '$(SARIF_DIR)'
+              ArtifactName: 'CodeAnalysisLogs'
+              publishLocation: 'Container'
 
           - publish: '$(Build.ArtifactStagingDirectory)'
             artifact: 'security-bundle-$(Build.BuildId)'
