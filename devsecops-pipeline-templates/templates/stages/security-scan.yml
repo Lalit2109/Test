@@ -60,6 +60,13 @@ parameters:
   - name: dependsOn
     type: object
     default: []
+  # Single source of truth for the compile-time full-tier gate used below. Mirrors
+  # runFullSecurityScan in variables/common.yml, but that one is a runtime `$[ ]`
+  # expression -- compile-time `${{ if }}` can't read it, so it's re-derived here
+  # as a `${{ }}` parameter default instead. Keep both in sync if this ever changes.
+  - name: isFullTier
+    type: boolean
+    default: ${{ or(eq(variables['Build.Reason'], 'PullRequest'), in(variables['Build.SourceBranch'], 'refs/heads/main', 'refs/heads/develop'), startsWith(variables['Build.SourceBranch'], 'refs/heads/release/')) }}
 
 stages:
   - stage: ${{ parameters.stageName }}
@@ -95,15 +102,13 @@ stages:
 
       # ---------- Full: PR + protected branches only ----------
       # Full-tier jobs below are gated at COMPILE time (not just the runtime
-      # `condition:` each already has), using the same PR/main/develop/release
-      # check as runFullSecurityScan in variables/common.yml -- duplicated here
-      # as a ${{ }} expression because compile-time ${{ if }} can't read that
-      # runtime-only variable. This means these jobs don't exist at all (not a
-      # grey "Skipped" row) on fast-tier runs. Every dependsOn entry for these
-      # jobs below in aggregate_reports must use this EXACT same compound
-      # condition, or dependsOn will reference a job that doesn't exist on
-      # fast-tier runs and the pipeline will fail to compile.
-      - ${{ if and(parameters.enableSemgrep, or(eq(variables['Build.Reason'], 'PullRequest'), in(variables['Build.SourceBranch'], 'refs/heads/main', 'refs/heads/develop'), startsWith(variables['Build.SourceBranch'], 'refs/heads/release/'))) }}:
+      # `condition:` each already has) via parameters.isFullTier, defined above.
+      # This means these jobs don't exist at all (not a grey "Skipped" row) on
+      # fast-tier runs. Every dependsOn entry for these jobs below in
+      # aggregate_reports must gate on parameters.isFullTier the same way, or
+      # dependsOn will reference a job that doesn't exist on fast-tier runs and
+      # the pipeline will fail to compile.
+      - ${{ if and(parameters.enableSemgrep, parameters.isFullTier) }}:
           - job: sast_semgrep_full
             displayName: '🧪 Static Analysis — Semgrep Full Ruleset [full]'
             condition: and(succeeded(), eq(variables.runFullSecurityScan, 'True'))
@@ -136,7 +141,7 @@ stages:
                   sourcePath: ${{ parameters.sourcePath }}
                   failLevel: '$(SEVERITY_FAIL_LEVEL)'
 
-      - ${{ if and(parameters.enableCheckov, or(eq(variables['Build.Reason'], 'PullRequest'), in(variables['Build.SourceBranch'], 'refs/heads/main', 'refs/heads/develop'), startsWith(variables['Build.SourceBranch'], 'refs/heads/release/'))) }}:
+      - ${{ if and(parameters.enableCheckov, parameters.isFullTier) }}:
           - template: ../jobs/iac-checkov.yml
             parameters:
               agentPool: ${{ parameters.agentPool }}
@@ -145,26 +150,26 @@ stages:
               # azure_pipelines, not github_actions -- this org's CI is Azure Pipelines only.
               frameworks: 'terraform,bicep,arm,kubernetes,dockerfile,azure_pipelines,secrets'
 
-      - ${{ if and(parameters.enableTfsec, eq(parameters.stack, 'terraform'), or(eq(variables['Build.Reason'], 'PullRequest'), in(variables['Build.SourceBranch'], 'refs/heads/main', 'refs/heads/develop'), startsWith(variables['Build.SourceBranch'], 'refs/heads/release/'))) }}:
+      - ${{ if and(parameters.enableTfsec, eq(parameters.stack, 'terraform'), parameters.isFullTier) }}:
           - template: ../jobs/iac-tfsec.yml
             parameters:
               agentPool: ${{ parameters.agentPool }}
               sourcePath: ${{ parameters.sourcePath }}
 
-      - ${{ if and(parameters.enableTrivyFs, or(eq(variables['Build.Reason'], 'PullRequest'), in(variables['Build.SourceBranch'], 'refs/heads/main', 'refs/heads/develop'), startsWith(variables['Build.SourceBranch'], 'refs/heads/release/'))) }}:
+      - ${{ if and(parameters.enableTrivyFs, parameters.isFullTier) }}:
           - template: ../jobs/sca-trivy.yml
             parameters:
               agentPool: ${{ parameters.agentPool }}
               sourcePath: ${{ parameters.sourcePath }}
 
-      - ${{ if and(parameters.enableDependencyCheck, or(eq(variables['Build.Reason'], 'PullRequest'), in(variables['Build.SourceBranch'], 'refs/heads/main', 'refs/heads/develop'), startsWith(variables['Build.SourceBranch'], 'refs/heads/release/'))) }}:
+      - ${{ if and(parameters.enableDependencyCheck, parameters.isFullTier) }}:
           - template: ../jobs/sca-dependency-check.yml
             parameters:
               agentPool: ${{ parameters.agentPool }}
               sourcePath: ${{ parameters.sourcePath }}
               projectName: ${{ parameters.projectName }}
 
-      - ${{ if and(parameters.enableSonar, ne(parameters.stack, 'terraform'), or(eq(variables['Build.Reason'], 'PullRequest'), in(variables['Build.SourceBranch'], 'refs/heads/main', 'refs/heads/develop'), startsWith(variables['Build.SourceBranch'], 'refs/heads/release/'))) }}:
+      - ${{ if and(parameters.enableSonar, ne(parameters.stack, 'terraform'), parameters.isFullTier) }}:
           - template: ../jobs/sast-sonarqube.yml
             parameters:
               agentPool: ${{ parameters.agentPool }}
@@ -184,19 +189,19 @@ stages:
               - secrets_gitleaks
           - ${{ if parameters.enableSemgrep }}:
               - sast_semgrep
-          - ${{ if and(parameters.enableSemgrep, or(eq(variables['Build.Reason'], 'PullRequest'), in(variables['Build.SourceBranch'], 'refs/heads/main', 'refs/heads/develop'), startsWith(variables['Build.SourceBranch'], 'refs/heads/release/'))) }}:
+          - ${{ if and(parameters.enableSemgrep, parameters.isFullTier) }}:
               - sast_semgrep_full
           - ${{ if parameters.enableCheckov }}:
               - iac_checkov_fast
-          - ${{ if and(parameters.enableCheckov, or(eq(variables['Build.Reason'], 'PullRequest'), in(variables['Build.SourceBranch'], 'refs/heads/main', 'refs/heads/develop'), startsWith(variables['Build.SourceBranch'], 'refs/heads/release/'))) }}:
+          - ${{ if and(parameters.enableCheckov, parameters.isFullTier) }}:
               - iac_checkov_full
-          - ${{ if and(parameters.enableTrivyFs, or(eq(variables['Build.Reason'], 'PullRequest'), in(variables['Build.SourceBranch'], 'refs/heads/main', 'refs/heads/develop'), startsWith(variables['Build.SourceBranch'], 'refs/heads/release/'))) }}:
+          - ${{ if and(parameters.enableTrivyFs, parameters.isFullTier) }}:
               - sca_trivy
-          - ${{ if and(parameters.enableDependencyCheck, or(eq(variables['Build.Reason'], 'PullRequest'), in(variables['Build.SourceBranch'], 'refs/heads/main', 'refs/heads/develop'), startsWith(variables['Build.SourceBranch'], 'refs/heads/release/'))) }}:
+          - ${{ if and(parameters.enableDependencyCheck, parameters.isFullTier) }}:
               - sca_dependency_check
-          - ${{ if and(parameters.enableSonar, ne(parameters.stack, 'terraform'), or(eq(variables['Build.Reason'], 'PullRequest'), in(variables['Build.SourceBranch'], 'refs/heads/main', 'refs/heads/develop'), startsWith(variables['Build.SourceBranch'], 'refs/heads/release/'))) }}:
+          - ${{ if and(parameters.enableSonar, ne(parameters.stack, 'terraform'), parameters.isFullTier) }}:
               - sast_sonarqube
-          - ${{ if and(parameters.enableTfsec, eq(parameters.stack, 'terraform'), or(eq(variables['Build.Reason'], 'PullRequest'), in(variables['Build.SourceBranch'], 'refs/heads/main', 'refs/heads/develop'), startsWith(variables['Build.SourceBranch'], 'refs/heads/release/'))) }}:
+          - ${{ if and(parameters.enableTfsec, eq(parameters.stack, 'terraform'), parameters.isFullTier) }}:
               - iac_tfsec
         condition: always()
         pool:
