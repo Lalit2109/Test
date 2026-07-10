@@ -104,7 +104,7 @@ flowchart TD
 |-------|---------------------------|
 | **Gitleaks** | Passwords, API keys, tokens committed in Git |
 | **Checkov (light)** | Risky Dockerfile patterns |
-| **Semgrep** | **Feature-branch pushes only** (application stacks) — obvious secret/CI issues. Doesn't run on PR/main/develop/release — SonarQube is the SAST authority there, so running both would just duplicate findings |
+| **Semgrep** | **Feature-branch pushes only** (application stacks) — secret/CI issues plus OWASP Top 10/CWE-style code issues (both rulesets merged into this one job). Doesn't run on PR/main/develop/release — SonarQube is the SAST authority there, so running both would just duplicate findings |
 
 ### Full scans (PR + protected branches)
 

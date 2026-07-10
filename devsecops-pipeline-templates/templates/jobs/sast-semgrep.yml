@@ -10,7 +10,7 @@ parameters:
 
 jobs:
   - job: sast_semgrep
-    displayName: '🧪 Static Analysis — Semgrep Quick Rules [fast]'
+    displayName: '🧪 Static Analysis — Semgrep [feature-branch only]'
     pool:
       name: ${{ parameters.agentPool.name }}
       demands:

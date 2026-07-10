@@ -101,13 +101,15 @@ stages:
       # mechanism as the full-tier jobs below, just negated) so it doesn't exist
       # at all -- not a grey "Skipped" row -- on PR/protected-branch runs. The
       # matching dependsOn entry in aggregate_reports must use this exact same
-      # negated condition.
+      # negated condition. Config carries both the old fast ruleset and the old
+      # full-tier ruleset (removed as a separate job) merged into one, since this
+      # is now the only place Semgrep ever runs.
       - ${{ if and(parameters.enableSemgrep, not(or(eq(variables['Build.Reason'], 'PullRequest'), in(variables['Build.SourceBranch'], 'refs/heads/main', 'refs/heads/develop'), startsWith(variables['Build.SourceBranch'], 'refs/heads/release/')))) }}:
           - template: ../jobs/sast-semgrep.yml
             parameters:
               agentPool: ${{ parameters.agentPool }}
               sourcePath: ${{ parameters.sourcePath }}
-              config: 'p/secrets p/ci'
+              config: 'p/secrets p/ci p/owasp-top-ten p/security-audit p/cwe-top-25'
 
       - ${{ if parameters.enableCheckov }}:
           - template: ../jobs/iac-checkov.yml
