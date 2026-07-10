@@ -57,6 +57,17 @@ parameters:
   - name: enableTelemetry
     type: boolean
     default: false
+  # Mutually exclusive with MSDO's own CodeAnalysisLogs publish: both writing to
+  # that artifact in the same run confused the Scans tab extension (MSDO's own
+  # checkov/eslint rows plus our own duplicated, differently cased; our tools
+  # with names MSDO doesn't know -- gitleaks, semgrep -- didn't render at all).
+  # Default false: MSDO stays the sole publisher (today's working behavior).
+  # Set true to instead let our own scanners (Gitleaks, Checkov, tfsec, Trivy,
+  # Semgrep, Dependency-Check) be the sole publisher -- untested live yet; try
+  # this if MSDO's own bundled tools aren't valuable enough to keep publishing.
+  - name: enableCustomScansTabPublish
+    type: boolean
+    default: false
   - name: stageName
     type: string
     default: 'SecurityScan'
@@ -222,16 +233,29 @@ stages:
             inputs:
               categories: 'IaC,secrets,code'
               artifactName: 'CodeAnalysisLogs'
-              publish: true
+              # false when enableCustomScansTabPublish is true -- see param comment above.
+              # MSDO still runs and still finds its own issues (visible in this step's log)
+              # even with publish disabled; it just stops writing to CodeAnalysisLogs so our
+              # own publish below can be the tab's sole contributor instead.
+              publish: ${{ not(parameters.enableCustomScansTabPublish) }}
             continueOnError: true
 
-          # Tried publishing our own scanners' SARIF into MSDO's CodeAnalysisLogs artifact
-          # so they'd show up in the pipeline's "Scans" tab (via the free "SARIF SAST Scans
-          # Tab" marketplace extension) -- reverted after a live test: the extension only
-          # renders MSDO's own known toolset (checkov/eslint/bandit/binskim/etc, matched by
-          # exact tool.driver.name); our tools with different names (gitleaks, semgrep)
-          # never appeared, and our own checkov/eslint-adjacent output just created a
-          # confusing second, differently-cased row instead of merging. See docs/TODO.md.
+          # Publishes our own scanners' SARIF (Gitleaks, Checkov, tfsec, Trivy, Semgrep,
+          # Dependency-Check if enabled) as the SOLE contributor to CodeAnalysisLogs -- a
+          # previous attempt ran this alongside MSDO's own publish to the same artifact and
+          # the Scans tab extension rendered it badly (MSDO's own tool rows duplicated with
+          # different casing; our tools with names MSDO doesn't know, like gitleaks/semgrep,
+          # didn't appear at all). This flag makes the two mutually exclusive so we can test
+          # whether being the only publisher (matching a known-working blog example) fixes
+          # it. Untested live yet. See docs/TODO.md.
+          - ${{ if parameters.enableCustomScansTabPublish }}:
+              - task: PublishBuildArtifacts@1
+                displayName: '📤 Publish SARIF to Scans Tab (CodeAnalysisLogs, custom)'
+                condition: always()
+                inputs:
+                  PathtoPublish: '$(SARIF_DIR)'
+                  ArtifactName: 'CodeAnalysisLogs'
+                  publishLocation: 'Container'
 
           - publish: '$(Build.ArtifactStagingDirectory)'
             artifact: 'security-bundle-$(Build.BuildId)'

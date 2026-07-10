@@ -28,6 +28,11 @@ parameters:
   - name: dotnetVersion
     type: string
     default: '8.0.x'
+  # Test flag for the Scans tab (Checkov/Gitleaks/etc. visibility) -- see
+  # enableCustomScansTabPublish comment in stages/security-scan.yml.
+  - name: enableCustomScansTabPublish
+    type: boolean
+    default: false
   - name: deployEnvironment
     type: string
     default: 'dev'
@@ -75,6 +80,7 @@ stages:
           --collect:"XPlat Code Coverage" --results-directory $(Agent.TempDirectory)/TestResults \
           /p:CollectCoverage=true /p:CoverletOutputFormat=opencover
       coverageReportPaths: '$(Agent.TempDirectory)/TestResults/**/coverage.opencover.xml'
+      enableCustomScansTabPublish: ${{ parameters.enableCustomScansTabPublish }}
 
   - stage: Deploy
     displayName: '🚀 Deploy to ${{ parameters.deployEnvironment }} [full]'

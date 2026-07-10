@@ -35,6 +35,11 @@ parameters:
   - name: coverageReportPaths
     type: string
     default: ''
+  # Test flag for the Scans tab (Checkov/Gitleaks/etc. visibility) -- see
+  # enableCustomScansTabPublish comment in stages/security-scan.yml.
+  - name: enableCustomScansTabPublish
+    type: boolean
+    default: false
   - name: deployEnvironment
     type: string
     default: 'dev'
@@ -89,6 +94,7 @@ stages:
       buildCommand: '$(resolvedBuild)'
       testCommand: ''
       coverageReportPaths: '$(resolvedCoverage)'
+      enableCustomScansTabPublish: ${{ parameters.enableCustomScansTabPublish }}
 
   - stage: Deploy
     displayName: '🚀 Deploy to ${{ parameters.deployEnvironment }} [full]'
