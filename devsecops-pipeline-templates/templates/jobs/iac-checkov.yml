@@ -16,9 +16,12 @@ jobs:
     # displayName deliberately doesn't say "Infrastructure"/"Terraform" -- this
     # job runs identically for every stack (no `stack` param here at all). What
     # it actually checks is entirely driven by the `frameworks` string the
-    # caller passes in: secrets + Dockerfile always, IaC frameworks
-    # (terraform/bicep/arm/kubernetes) only where those files happen to exist.
-    displayName: '🔍 Checkov — Secrets, Dockerfile & Config Scan [${{ parameters.scanProfile }}]'
+    # caller passes in: Dockerfile on the fast profile; on the full profile,
+    # the terraform stack gets the full IaC sweep (terraform/bicep/arm/
+    # kubernetes/dockerfile) while every other stack only gets azure_pipelines
+    # -- see checkovFullFrameworks in stages/security-scan.yml. Secrets aren't
+    # checked here at all -- Gitleaks owns that.
+    displayName: '🔍 Checkov — Dockerfile & Config Scan [${{ parameters.scanProfile }}]'
     condition: and(succeeded(), or(eq('${{ parameters.scanProfile }}', 'fast'), eq(variables.runFullSecurityScan, 'True')))
     pool:
       name: ${{ parameters.agentPool.name }}

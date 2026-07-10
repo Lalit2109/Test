@@ -39,9 +39,15 @@ parameters:
   - name: enableTrivyFs
     type: boolean
     default: true
+  # Disabled by default: overlapped Trivy fs's `vuln` scanner for the same CVEs,
+  # both enforcing, and this one is also the slowest/flakiest job (NVD rate
+  # limiting without an API key). templates/jobs/sca-dependency-check.yml is
+  # left fully intact -- set true (and configure the devsecops-nvd variable
+  # group) to bring it back for a stack where its Java/.NET-specific CVE data
+  # is worth the operational cost.
   - name: enableDependencyCheck
     type: boolean
-    default: true
+    default: false
   - name: enableCheckov
     type: boolean
     default: true
@@ -68,6 +74,17 @@ stages:
     variables:
       - template: ../variables/common.yml
       - template: ../variables/sonarqube.yml
+      # Only the terraform stack carries real Terraform/Bicep/ARM/Kubernetes files
+      # worth Checkov's full IaC sweep -- app stacks (node/java/dotnet/react/generic)
+      # essentially never contain those file types, so scanning for them there was
+      # checking for files that structurally don't belong in the stack.
+      # azure_pipelines stays for every stack (every repo has a pipeline YAML).
+      # secrets dropped entirely -- Gitleaks already owns and enforces that.
+      - name: checkovFullFrameworks
+        ${{ if eq(parameters.stack, 'terraform') }}:
+          value: 'terraform,bicep,arm,kubernetes,dockerfile,azure_pipelines'
+        ${{ else }}:
+          value: 'azure_pipelines'
       - ${{ if parameters.enableTelemetry }}:
           - template: ../variables/monitoring.yml
     jobs:
@@ -78,7 +95,14 @@ stages:
               agentPool: ${{ parameters.agentPool }}
               sourcePath: ${{ parameters.sourcePath }}
 
-      - ${{ if parameters.enableSemgrep }}:
+      # Semgrep runs only on feature-branch pushes -- SonarQube is the sole SAST
+      # authority on PR/main/develop/release/* (full tier), so running Semgrep
+      # there too was pure duplicate coverage. Gated at COMPILE time (same
+      # mechanism as the full-tier jobs below, just negated) so it doesn't exist
+      # at all -- not a grey "Skipped" row -- on PR/protected-branch runs. The
+      # matching dependsOn entry in aggregate_reports must use this exact same
+      # negated condition.
+      - ${{ if and(parameters.enableSemgrep, not(or(eq(variables['Build.Reason'], 'PullRequest'), in(variables['Build.SourceBranch'], 'refs/heads/main', 'refs/heads/develop'), startsWith(variables['Build.SourceBranch'], 'refs/heads/release/')))) }}:
           - template: ../jobs/sast-semgrep.yml
             parameters:
               agentPool: ${{ parameters.agentPool }}
@@ -91,7 +115,9 @@ stages:
               agentPool: ${{ parameters.agentPool }}
               sourcePath: ${{ parameters.sourcePath }}
               scanProfile: fast
-              frameworks: 'secrets,dockerfile'
+              # secrets dropped -- Gitleaks already owns and enforces that. Dockerfile
+              # stays for every stack: cheap to check on every push regardless of stack.
+              frameworks: 'dockerfile'
 
       # ---------- Full: PR + protected branches only ----------
       # Full-tier jobs below are gated at COMPILE time (not just the runtime
@@ -107,47 +133,15 @@ stages:
       # same outer condition, or dependsOn will reference a job that doesn't
       # exist on fast-tier runs and the pipeline will fail to compile.
       - ${{ if or(eq(variables['Build.Reason'], 'PullRequest'), in(variables['Build.SourceBranch'], 'refs/heads/main', 'refs/heads/develop'), startsWith(variables['Build.SourceBranch'], 'refs/heads/release/')) }}:
-          - ${{ if parameters.enableSemgrep }}:
-              - job: sast_semgrep_full
-                displayName: '🧪 Static Analysis — Semgrep Full Ruleset [full]'
-                condition: and(succeeded(), eq(variables.runFullSecurityScan, 'True'))
-                pool:
-                  name: ${{ parameters.agentPool.name }}
-                  demands:
-                    - ImageOverride -equals ${{ parameters.agentPool.linuxImage }}
-                steps:
-                  - template: ../steps/checkout-sources.yml
-                  - template: ../steps/install-tools.yml
-                    parameters:
-                      tools: [semgrep]
-                  - bash: |
-                      set +e
-                      mkdir -p "$(SARIF_DIR)"
-                      cd "$(Build.SourcesDirectory)/${{ parameters.sourcePath }}"
-                      semgrep scan \
-                        --config="p/owasp-top-ten p/security-audit p/cwe-top-25" \
-                        --sarif --sarif-output="$(SARIF_DIR)/semgrep-full.sarif" \
-                        --metrics=off --error
-                    displayName: '🧪 Run Semgrep — Full Ruleset'
-                  - template: ../steps/publish-sarif.yml
-                    parameters:
-                      scannerName: semgrep-full
-                      sarifPath: '$(SARIF_DIR)/semgrep-full.sarif'
-                  - template: ../steps/severity-gate.yml
-                    parameters:
-                      scannerName: semgrep-full
-                      sarifPath: '$(SARIF_DIR)/semgrep-full.sarif'
-                      sourcePath: ${{ parameters.sourcePath }}
-                      failLevel: '$(SEVERITY_FAIL_LEVEL)'
-
           - ${{ if parameters.enableCheckov }}:
               - template: ../jobs/iac-checkov.yml
                 parameters:
                   agentPool: ${{ parameters.agentPool }}
                   sourcePath: ${{ parameters.sourcePath }}
                   scanProfile: full
-                  # azure_pipelines, not github_actions -- this org's CI is Azure Pipelines only.
-                  frameworks: 'terraform,bicep,arm,kubernetes,dockerfile,azure_pipelines,secrets'
+                  # Stack-conditional -- see checkovFullFrameworks above. azure_pipelines,
+                  # not github_actions -- this org's CI is Azure Pipelines only.
+                  frameworks: '$(checkovFullFrameworks)'
 
           - ${{ if and(parameters.enableTfsec, eq(parameters.stack, 'terraform')) }}:
               - template: ../jobs/iac-tfsec.yml
@@ -186,13 +180,11 @@ stages:
         dependsOn:
           - ${{ if parameters.enableSecrets }}:
               - secrets_gitleaks
-          - ${{ if parameters.enableSemgrep }}:
+          - ${{ if and(parameters.enableSemgrep, not(or(eq(variables['Build.Reason'], 'PullRequest'), in(variables['Build.SourceBranch'], 'refs/heads/main', 'refs/heads/develop'), startsWith(variables['Build.SourceBranch'], 'refs/heads/release/')))) }}:
               - sast_semgrep
           - ${{ if parameters.enableCheckov }}:
               - iac_checkov_fast
           - ${{ if or(eq(variables['Build.Reason'], 'PullRequest'), in(variables['Build.SourceBranch'], 'refs/heads/main', 'refs/heads/develop'), startsWith(variables['Build.SourceBranch'], 'refs/heads/release/')) }}:
-              - ${{ if parameters.enableSemgrep }}:
-                  - sast_semgrep_full
               - ${{ if parameters.enableCheckov }}:
                   - iac_checkov_full
               - ${{ if parameters.enableTrivyFs }}:

@@ -53,8 +53,8 @@ Full details: [docs/consumer-pipeline.md](docs/consumer-pipeline.md).
 
 | Event | `runFullSecurityScan` | Scans |
 |--------|------------------------|--------|
-| Push to `feature/*` | `False` | Fast: Gitleaks, Semgrep (secrets/CI), Checkov (secrets/Dockerfile) |
-| PR to `main` / `develop` | `True` | Fast + full: SonarQube, Trivy, OWASP DC, full Semgrep/Checkov, … |
+| Push to `feature/*` | `False` | Fast: Gitleaks, Semgrep (secrets/CI), Checkov (Dockerfile) |
+| PR to `main` / `develop` | `True` | Fast + full: SonarQube, Trivy, full Checkov (terraform stack only) — Semgrep does not run here, SonarQube is the SAST authority; OWASP Dependency-Check is opt-in (`enableDependencyCheck: true`) |
 | Push to `main` / `develop` / `release/*` | `True` | Same as PR |
 
 ## Managed DevOps Pool

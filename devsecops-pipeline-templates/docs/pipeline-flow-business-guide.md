@@ -103,21 +103,20 @@ flowchart TD
 | Check | What it protects against |
 |-------|---------------------------|
 | **Gitleaks** | Passwords, API keys, tokens committed in Git |
-| **Checkov (light)** | Secrets in IaC, risky Dockerfile patterns |
-| **Semgrep (light)** | Only on **application** stacks — obvious secret/CI issues |
+| **Checkov (light)** | Risky Dockerfile patterns |
+| **Semgrep** | **Feature-branch pushes only** (application stacks) — obvious secret/CI issues. Doesn't run on PR/main/develop/release — SonarQube is the SAST authority there, so running both would just duplicate findings |
 
 ### Full scans (PR + protected branches)
 
-Everything in **fast**, plus:
+Gitleaks and Checkov (light) continue to run here too. Additionally:
 
 | Check | Stack | What it protects against |
 |-------|-------|---------------------------|
-| **Checkov (full)** | All with IaC | Terraform, Bicep, ARM, Kubernetes, pipelines misconfiguration |
+| **Checkov (full)** | **Terraform only** | Terraform, Bicep, ARM, Kubernetes, pipeline misconfiguration. Other stacks only get the `azure_pipelines` check — they don't carry these file types |
 | **tfsec** | **Terraform only** | Deep Terraform security rules |
-| **Trivy** | Applications | Vulnerable libraries, bad licenses, some misconfig |
-| **OWASP Dependency-Check** | Applications | CVEs in dependencies (strong on Java/.NET) |
-| **Semgrep (full)** | Applications | OWASP Top 10 / CWE-style code issues |
-| **SonarQube** | Applications | Bugs, vulnerabilities, coverage & quality gate |
+| **Trivy** | Applications | Vulnerable libraries, bad licenses |
+| **OWASP Dependency-Check** | Applications, **opt-in** | CVEs in dependencies (strong on Java/.NET) — off by default, overlapped Trivy for the same CVEs and is the slowest/flakiest job (NVD rate limiting) |
+| **SonarQube** | Applications | Bugs, vulnerabilities, coverage & quality gate, OWASP/CWE-style code issues |
 | **OWASP ZAP** | Optional URL configured | Basic runtime security of deployed Dev URL |
 
 **Terraform projects** intentionally skip application scanners (no Sonar/Semgrep/Dependency-Check on pure IaC repos).
