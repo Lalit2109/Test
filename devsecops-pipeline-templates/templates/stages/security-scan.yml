@@ -215,8 +215,15 @@ stages:
             - ImageOverride -equals ${{ parameters.agentPool.linuxImage }}
         steps:
           - template: ../steps/checkout-sources.yml
+          # patterns: 'sarif-*/**' (matching by artifact-name segment) matched zero
+          # files live -- confirmed via the download step logging "Filtered 0 files
+          # from the Minimatch filters supplied" / 0.0 MB for every sarif-* artifact,
+          # and the downstream security-bundle artifact's security/sarif folder
+          # coming up completely empty. Switched to matching by file extension
+          # instead, which doesn't depend on how the artifact-name segment shows up
+          # in the download path.
           - download: current
-            patterns: 'sarif-*/**'
+            patterns: '**/*.sarif'
             displayName: '📥 Download SARIF Artifacts'
           - bash: |
               set -e
