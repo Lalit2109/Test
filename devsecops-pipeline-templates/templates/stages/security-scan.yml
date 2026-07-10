@@ -60,13 +60,6 @@ parameters:
   - name: dependsOn
     type: object
     default: []
-  # Single source of truth for the compile-time full-tier gate used below. Mirrors
-  # runFullSecurityScan in variables/common.yml, but that one is a runtime `$[ ]`
-  # expression -- compile-time `${{ if }}` can't read it, so it's re-derived here
-  # as a `${{ }}` parameter default instead. Keep both in sync if this ever changes.
-  - name: isFullTier
-    type: boolean
-    default: ${{ or(eq(variables['Build.Reason'], 'PullRequest'), in(variables['Build.SourceBranch'], 'refs/heads/main', 'refs/heads/develop'), startsWith(variables['Build.SourceBranch'], 'refs/heads/release/')) }}
 
 stages:
   - stage: ${{ parameters.stageName }}
@@ -102,85 +95,91 @@ stages:
 
       # ---------- Full: PR + protected branches only ----------
       # Full-tier jobs below are gated at COMPILE time (not just the runtime
-      # `condition:` each already has) via parameters.isFullTier, defined above.
-      # This means these jobs don't exist at all (not a grey "Skipped" row) on
-      # fast-tier runs. Every dependsOn entry for these jobs below in
-      # aggregate_reports must gate on parameters.isFullTier the same way, or
-      # dependsOn will reference a job that doesn't exist on fast-tier runs and
-      # the pipeline will fail to compile.
-      - ${{ if and(parameters.enableSemgrep, parameters.isFullTier) }}:
-          - job: sast_semgrep_full
-            displayName: '🧪 Static Analysis — Semgrep Full Ruleset [full]'
-            condition: and(succeeded(), eq(variables.runFullSecurityScan, 'True'))
-            pool:
-              name: ${{ parameters.agentPool.name }}
-              demands:
-                - ImageOverride -equals ${{ parameters.agentPool.linuxImage }}
-            steps:
-              - template: ../steps/checkout-sources.yml
-              - template: ../steps/install-tools.yml
+      # `condition:` each already has), by nesting them all under ONE shared
+      # ${{ if }} for the PR/main/develop/release check (mirrors
+      # runFullSecurityScan in variables/common.yml, but that's a runtime
+      # `$[ ]` expression compile-time `${{ if }}` can't read). A parameter
+      # default can't hold this expression either -- ADO rejects "expression
+      # in parameters" -- so this outer wrapper is the only way to write the
+      # check once instead of on every job. This means these jobs don't exist
+      # at all (not a grey "Skipped" row) on fast-tier runs. The dependsOn
+      # block below in aggregate_reports must stay nested under this exact
+      # same outer condition, or dependsOn will reference a job that doesn't
+      # exist on fast-tier runs and the pipeline will fail to compile.
+      - ${{ if or(eq(variables['Build.Reason'], 'PullRequest'), in(variables['Build.SourceBranch'], 'refs/heads/main', 'refs/heads/develop'), startsWith(variables['Build.SourceBranch'], 'refs/heads/release/')) }}:
+          - ${{ if parameters.enableSemgrep }}:
+              - job: sast_semgrep_full
+                displayName: '🧪 Static Analysis — Semgrep Full Ruleset [full]'
+                condition: and(succeeded(), eq(variables.runFullSecurityScan, 'True'))
+                pool:
+                  name: ${{ parameters.agentPool.name }}
+                  demands:
+                    - ImageOverride -equals ${{ parameters.agentPool.linuxImage }}
+                steps:
+                  - template: ../steps/checkout-sources.yml
+                  - template: ../steps/install-tools.yml
+                    parameters:
+                      tools: [semgrep]
+                  - bash: |
+                      set +e
+                      mkdir -p "$(SARIF_DIR)"
+                      cd "$(Build.SourcesDirectory)/${{ parameters.sourcePath }}"
+                      semgrep scan \
+                        --config="p/owasp-top-ten p/security-audit p/cwe-top-25" \
+                        --sarif --sarif-output="$(SARIF_DIR)/semgrep-full.sarif" \
+                        --metrics=off --error
+                    displayName: '🧪 Run Semgrep — Full Ruleset'
+                  - template: ../steps/publish-sarif.yml
+                    parameters:
+                      scannerName: semgrep-full
+                      sarifPath: '$(SARIF_DIR)/semgrep-full.sarif'
+                  - template: ../steps/severity-gate.yml
+                    parameters:
+                      scannerName: semgrep-full
+                      sarifPath: '$(SARIF_DIR)/semgrep-full.sarif'
+                      sourcePath: ${{ parameters.sourcePath }}
+                      failLevel: '$(SEVERITY_FAIL_LEVEL)'
+
+          - ${{ if parameters.enableCheckov }}:
+              - template: ../jobs/iac-checkov.yml
                 parameters:
-                  tools: [semgrep]
-              - bash: |
-                  set +e
-                  mkdir -p "$(SARIF_DIR)"
-                  cd "$(Build.SourcesDirectory)/${{ parameters.sourcePath }}"
-                  semgrep scan \
-                    --config="p/owasp-top-ten p/security-audit p/cwe-top-25" \
-                    --sarif --sarif-output="$(SARIF_DIR)/semgrep-full.sarif" \
-                    --metrics=off --error
-                displayName: '🧪 Run Semgrep — Full Ruleset'
-              - template: ../steps/publish-sarif.yml
-                parameters:
-                  scannerName: semgrep-full
-                  sarifPath: '$(SARIF_DIR)/semgrep-full.sarif'
-              - template: ../steps/severity-gate.yml
-                parameters:
-                  scannerName: semgrep-full
-                  sarifPath: '$(SARIF_DIR)/semgrep-full.sarif'
+                  agentPool: ${{ parameters.agentPool }}
                   sourcePath: ${{ parameters.sourcePath }}
-                  failLevel: '$(SEVERITY_FAIL_LEVEL)'
+                  scanProfile: full
+                  # azure_pipelines, not github_actions -- this org's CI is Azure Pipelines only.
+                  frameworks: 'terraform,bicep,arm,kubernetes,dockerfile,azure_pipelines,secrets'
 
-      - ${{ if and(parameters.enableCheckov, parameters.isFullTier) }}:
-          - template: ../jobs/iac-checkov.yml
-            parameters:
-              agentPool: ${{ parameters.agentPool }}
-              sourcePath: ${{ parameters.sourcePath }}
-              scanProfile: full
-              # azure_pipelines, not github_actions -- this org's CI is Azure Pipelines only.
-              frameworks: 'terraform,bicep,arm,kubernetes,dockerfile,azure_pipelines,secrets'
+          - ${{ if and(parameters.enableTfsec, eq(parameters.stack, 'terraform')) }}:
+              - template: ../jobs/iac-tfsec.yml
+                parameters:
+                  agentPool: ${{ parameters.agentPool }}
+                  sourcePath: ${{ parameters.sourcePath }}
 
-      - ${{ if and(parameters.enableTfsec, eq(parameters.stack, 'terraform'), parameters.isFullTier) }}:
-          - template: ../jobs/iac-tfsec.yml
-            parameters:
-              agentPool: ${{ parameters.agentPool }}
-              sourcePath: ${{ parameters.sourcePath }}
+          - ${{ if parameters.enableTrivyFs }}:
+              - template: ../jobs/sca-trivy.yml
+                parameters:
+                  agentPool: ${{ parameters.agentPool }}
+                  sourcePath: ${{ parameters.sourcePath }}
 
-      - ${{ if and(parameters.enableTrivyFs, parameters.isFullTier) }}:
-          - template: ../jobs/sca-trivy.yml
-            parameters:
-              agentPool: ${{ parameters.agentPool }}
-              sourcePath: ${{ parameters.sourcePath }}
+          - ${{ if parameters.enableDependencyCheck }}:
+              - template: ../jobs/sca-dependency-check.yml
+                parameters:
+                  agentPool: ${{ parameters.agentPool }}
+                  sourcePath: ${{ parameters.sourcePath }}
+                  projectName: ${{ parameters.projectName }}
 
-      - ${{ if and(parameters.enableDependencyCheck, parameters.isFullTier) }}:
-          - template: ../jobs/sca-dependency-check.yml
-            parameters:
-              agentPool: ${{ parameters.agentPool }}
-              sourcePath: ${{ parameters.sourcePath }}
-              projectName: ${{ parameters.projectName }}
-
-      - ${{ if and(parameters.enableSonar, ne(parameters.stack, 'terraform'), parameters.isFullTier) }}:
-          - template: ../jobs/sast-sonarqube.yml
-            parameters:
-              agentPool: ${{ parameters.agentPool }}
-              sourcePath: ${{ parameters.sourcePath }}
-              stack: ${{ parameters.stack }}
-              sonarProjectKey: ${{ parameters.sonarProjectKey }}
-              sonarProjectName: ${{ parameters.sonarProjectName }}
-              sonarServiceConnection: ${{ parameters.sonarServiceConnection }}
-              buildCommand: ${{ parameters.buildCommand }}
-              testCommand: ${{ parameters.testCommand }}
-              coverageReportPaths: ${{ parameters.coverageReportPaths }}
+          - ${{ if and(parameters.enableSonar, ne(parameters.stack, 'terraform')) }}:
+              - template: ../jobs/sast-sonarqube.yml
+                parameters:
+                  agentPool: ${{ parameters.agentPool }}
+                  sourcePath: ${{ parameters.sourcePath }}
+                  stack: ${{ parameters.stack }}
+                  sonarProjectKey: ${{ parameters.sonarProjectKey }}
+                  sonarProjectName: ${{ parameters.sonarProjectName }}
+                  sonarServiceConnection: ${{ parameters.sonarServiceConnection }}
+                  buildCommand: ${{ parameters.buildCommand }}
+                  testCommand: ${{ parameters.testCommand }}
+                  coverageReportPaths: ${{ parameters.coverageReportPaths }}
 
       - job: aggregate_reports
         displayName: '📊 Security Findings Summary & Reporting'
@@ -189,20 +188,21 @@ stages:
               - secrets_gitleaks
           - ${{ if parameters.enableSemgrep }}:
               - sast_semgrep
-          - ${{ if and(parameters.enableSemgrep, parameters.isFullTier) }}:
-              - sast_semgrep_full
           - ${{ if parameters.enableCheckov }}:
               - iac_checkov_fast
-          - ${{ if and(parameters.enableCheckov, parameters.isFullTier) }}:
-              - iac_checkov_full
-          - ${{ if and(parameters.enableTrivyFs, parameters.isFullTier) }}:
-              - sca_trivy
-          - ${{ if and(parameters.enableDependencyCheck, parameters.isFullTier) }}:
-              - sca_dependency_check
-          - ${{ if and(parameters.enableSonar, ne(parameters.stack, 'terraform'), parameters.isFullTier) }}:
-              - sast_sonarqube
-          - ${{ if and(parameters.enableTfsec, eq(parameters.stack, 'terraform'), parameters.isFullTier) }}:
-              - iac_tfsec
+          - ${{ if or(eq(variables['Build.Reason'], 'PullRequest'), in(variables['Build.SourceBranch'], 'refs/heads/main', 'refs/heads/develop'), startsWith(variables['Build.SourceBranch'], 'refs/heads/release/')) }}:
+              - ${{ if parameters.enableSemgrep }}:
+                  - sast_semgrep_full
+              - ${{ if parameters.enableCheckov }}:
+                  - iac_checkov_full
+              - ${{ if parameters.enableTrivyFs }}:
+                  - sca_trivy
+              - ${{ if parameters.enableDependencyCheck }}:
+                  - sca_dependency_check
+              - ${{ if and(parameters.enableSonar, ne(parameters.stack, 'terraform')) }}:
+                  - sast_sonarqube
+              - ${{ if and(parameters.enableTfsec, eq(parameters.stack, 'terraform')) }}:
+                  - iac_tfsec
         condition: always()
         pool:
           name: ${{ parameters.agentPool.name }}
