@@ -42,15 +42,6 @@ parameters:
   - name: enableDependencyCheck
     type: boolean
     default: false
-  # dockerImageName/dockerfile: commented out -- no containers here. See
-  # templates/stages/container-and-sbom.yml for why. Restore both this and
-  # the ContainerBuildScan stage below together if that changes.
-  # - name: dockerImageName
-  #   type: string
-  #   default: ''
-  # - name: dockerfile
-  #   type: string
-  #   default: 'Dockerfile'
   - name: deployEnvironment
     type: string
     default: 'dev'
@@ -61,7 +52,6 @@ parameters:
 variables:
   - template: ../variables/common.yml
   - template: ../variables/sonarqube.yml
-  # - template: ../variables/acr.yml  # commented out -- no containers, see below
 
 trigger:
   batch: true
@@ -98,23 +88,10 @@ stages:
       enableSemgrep: ${{ parameters.enableSemgrep }}
       enableDependencyCheck: ${{ parameters.enableDependencyCheck }}
 
-  # Container build/scan/SBOM/sign: commented out -- no containers here.
-  # Restore alongside the dockerImageName/dockerfile parameters above and
-  # the ContainerBuildScan dependsOn entry below if that changes.
-  # - ${{ if ne(parameters.dockerImageName, '') }}:
-  #     - template: ../stages/container-and-sbom.yml
-  #       parameters:
-  #         agentPool: ${{ parameters.agentPool }}
-  #         sourcePath: ${{ parameters.sourcePath }}
-  #         dockerImageName: ${{ parameters.dockerImageName }}
-  #         dockerfile: ${{ parameters.dockerfile }}
-
   - stage: Deploy
     displayName: '🚀 Deploy to ${{ parameters.deployEnvironment }} [full]'
     dependsOn:
       - SecurityScan
-      # - ${{ if ne(parameters.dockerImageName, '') }}:  # no containers -- NB: value must be a nested
-      #     - ContainerBuildScan          # list (not inline scalar), or ADO fails to compile it
     condition: and(succeeded(), eq(variables.runFullSecurityScan, 'True'), eq(variables['Build.SourceBranch'], 'refs/heads/main'))
     jobs:
       - deployment: deploy

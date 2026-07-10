@@ -226,7 +226,7 @@ stages:
             displayName: '🛰️ Forward SARIF to Defender for DevOps'
             condition: always()
             inputs:
-              categories: 'IaC,containers,secrets,code'
+              categories: 'IaC,secrets,code'
               artifactName: 'CodeAnalysisLogs'
               publish: true
             continueOnError: true

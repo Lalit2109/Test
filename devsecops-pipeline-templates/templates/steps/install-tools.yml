@@ -26,12 +26,6 @@ steps:
           tfsec)
             need tfsec || (curl -sSL https://github.com/aquasecurity/tfsec/releases/download/v1.28.11/tfsec-linux-amd64 -o tfsec && chmod +x tfsec && sudo mv tfsec /usr/local/bin/)
             ;;
-          syft)
-            need syft || curl -sSfL https://raw.githubusercontent.com/anchore/syft/main/install.sh | sudo sh -s -- -b /usr/local/bin v1.18.1
-            ;;
-          cosign)
-            need cosign || (curl -sSL https://github.com/sigstore/cosign/releases/download/v2.4.1/cosign-linux-amd64 -o cosign && chmod +x cosign && sudo mv cosign /usr/local/bin/)
-            ;;
           dependency-check)
             need dependency-check.sh || (curl -sSL https://github.com/jeremylong/DependencyCheck/releases/download/v11.1.1/dependency-check-11.1.1-release.zip -o dc.zip && unzip -q dc.zip -d /opt && sudo ln -sf /opt/dependency-check/bin/dependency-check.sh /usr/local/bin/dependency-check.sh)
             ;;
@@ -41,7 +35,7 @@ steps:
       done
 
       echo "## Installed versions"
-      for t in gitleaks trivy semgrep checkov tfsec syft cosign; do
+      for t in gitleaks trivy semgrep checkov tfsec; do
         if need "$t"; then echo "$t: $($t --version 2>&1 | head -n1)"; fi
       done
     displayName: '🧰 Install Security Scanning Tools'

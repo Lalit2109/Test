@@ -1,13 +1,13 @@
 # devsecops-pipeline-templates
 
-Central Azure DevOps pipeline platform: SAST, SCA, secrets, IaC, container, SBOM and DAST. **Application repos stay thin** — they only declare a template resource and `extends`; `scripts/` and `policies/` live here.
+Central Azure DevOps pipeline platform: SAST, SCA, secrets, IaC and DAST. **Application repos stay thin** — they only declare a template resource and `extends`; `scripts/` and `policies/` live here.
 
 ## Platform repo layout
 
 ```text
 devsecops-pipeline-templates/     # this repo (ADO: Platform/devsecops-pipeline-templates)
   templates/pipelines/            stack entry points
-  templates/stages/               security-scan, container, dast
+  templates/stages/               security-scan, dast
   templates/jobs/                 per-scanner jobs
   templates/steps/                checkout (self + platform), install, severity-gate
   scripts/                        summarize-sarif.py, severity-gate.sh, bulk-onboard, …
@@ -54,7 +54,7 @@ Full details: [docs/consumer-pipeline.md](docs/consumer-pipeline.md).
 | Event | `runFullSecurityScan` | Scans |
 |--------|------------------------|--------|
 | Push to `feature/*` | `False` | Fast: Gitleaks, Semgrep (secrets/CI), Checkov (secrets/Dockerfile) |
-| PR to `main` / `develop` | `True` | Fast + full: SonarQube, Trivy, OWASP DC, full Semgrep/Checkov, container, … |
+| PR to `main` / `develop` | `True` | Fast + full: SonarQube, Trivy, OWASP DC, full Semgrep/Checkov, … |
 | Push to `main` / `develop` / `release/*` | `True` | Same as PR |
 
 ## Managed DevOps Pool

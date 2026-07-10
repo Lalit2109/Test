@@ -118,7 +118,6 @@ Everything in **fast**, plus:
 | **OWASP Dependency-Check** | Applications | CVEs in dependencies (strong on Java/.NET) |
 | **Semgrep (full)** | Applications | OWASP Top 10 / CWE-style code issues |
 | **SonarQube** | Applications | Bugs, vulnerabilities, coverage & quality gate |
-| **Container scan + SBOM** | Apps that build images | Vulnerable images, supply-chain inventory |
 | **OWASP ZAP** | Optional URL configured | Basic runtime security of deployed Dev URL |
 
 **Terraform projects** intentionally skip application scanners (no Sonar/Semgrep/Dependency-Check on pure IaC repos).
@@ -175,20 +174,13 @@ flowchart TB
     J1 --> AGG
     J2 --> AGG
   end
-  subgraph CON["Stage 2 — Container — if Docker image configured"]
-    BUILD["Build & push image"]
-    TRIVY["Scan image"]
-    SBOM["SBOM + sign"]
-  end
-  subgraph DEP["Stage 3 — Deploy — main + full only"]
+  subgraph DEP["Stage 2 — Deploy — main + full only"]
     DPL["Deploy to Dev/Test environment"]
   end
-  subgraph DAST["Stage 4 — DAST — optional URL"]
+  subgraph DAST["Stage 3 — DAST — optional URL"]
     ZAP["OWASP ZAP baseline"]
   end
-  SEC --> CON
   SEC --> DEP
-  CON --> DEP
   DEP --> DAST
 ```
 

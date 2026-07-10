@@ -13,5 +13,4 @@ extends:
     # sonarProjectKey omitted -- auto-derived from <ADO project>-<repo name>
     buildConfiguration: Release
     solution: '**/*.sln'
-    # dockerImageName omitted -- this org doesn't build/scan containers
     deployEnvironment: dev

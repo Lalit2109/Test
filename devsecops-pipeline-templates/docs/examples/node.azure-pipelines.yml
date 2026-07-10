@@ -13,5 +13,4 @@ extends:
     # sonarProjectKey omitted -- auto-derived from <ADO project>-<repo name>
     nodeVersion: '20.x'
     packageManager: pnpm
-    # dockerImageName omitted -- this org doesn't build/scan containers
     deployEnvironment: dev

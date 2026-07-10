@@ -12,5 +12,4 @@ extends:
     projectName: billing-api
     # sonarProjectKey omitted -- auto-derived from <ADO project>-<repo name>
     javaVersion: '17'
-    # dockerImageName omitted -- this org doesn't build/scan containers
     deployEnvironment: dev
