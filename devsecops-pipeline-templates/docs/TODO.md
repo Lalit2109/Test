@@ -27,3 +27,21 @@ working tree); Trivy's `license` scanner is unique; Checkov's `azure_pipelines` 
 
 **Next step (not started)**: decide which of the above to trim/demote, starting with
 Trivy vs. Dependency-Check since it's the cleanest duplicate with no documented rationale.
+
+## Gitleaks false-pass — seen once, not reproduced
+
+2026-07-10: a live run logged `fatal: not a git repository (or any of the parent
+directories): .git` followed immediately by `no leaks found` (exit 0) in
+`secrets_gitleaks`. Root cause: `gitleaks detect`'s default mode shells out to
+`git log -p`; when that subprocess fails, gitleaks treats it as zero commits
+scanned rather than an error, so the zero-secrets gate silently passes instead
+of failing loudly. A fix (`--no-git`, scan the working tree directly instead of
+git history) was drafted but not applied — a subsequent run succeeded without
+any template change, so the trigger wasn't pinned down (possibly a one-off
+checkout/agent quirk rather than a persistent one).
+
+**Next step (not started)**: if this recurs, apply `--no-git` to
+`templates/jobs/secrets-gitleaks.yml`'s `gitleaks detect` command. Trade-off:
+narrows the scan to current-state secrets only, not historical commits — the
+right scope for a merge-blocking gate, but worth calling out since Gitleaks is
+otherwise the only scanner in this pipeline that inspects git history at all.
