@@ -15,7 +15,7 @@ resource "azapi_resource" "findings_table" {
   body = jsonencode({
     properties = {
       totalRetentionInDays = var.table_total_retention_days
-      retentionInDays       = var.table_retention_days
+      retentionInDays      = var.table_retention_days
       schema = {
         name    = "DevSecOpsFindings_CL"
         columns = local.findings_columns
@@ -32,7 +32,7 @@ resource "azapi_resource" "scans_table" {
   body = jsonencode({
     properties = {
       totalRetentionInDays = var.table_total_retention_days
-      retentionInDays       = var.table_retention_days
+      retentionInDays      = var.table_retention_days
       schema = {
         name    = "DevSecOpsScans_CL"
         columns = local.scans_columns
@@ -50,7 +50,7 @@ resource "azapi_resource" "compliance_table" {
     properties = {
       # Compliance rows are weekly and low-volume; keep them longer for trend history.
       totalRetentionInDays = max(var.table_total_retention_days, 730)
-      retentionInDays       = var.table_retention_days
+      retentionInDays      = var.table_retention_days
       schema = {
         name    = "DevSecOpsCompliance_CL"
         columns = local.compliance_columns

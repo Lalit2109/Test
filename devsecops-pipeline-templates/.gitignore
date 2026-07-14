@@ -22,3 +22,11 @@ sbom-*.xml
 .vscode/
 .idea/
 *.log
+
+# Terraform (infra/monitoring) -- .terraform.lock.hcl IS tracked on purpose
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+crash.log
+crash.*.log

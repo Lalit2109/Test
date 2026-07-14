@@ -9,7 +9,7 @@ locals {
   law_name            = local.law_id_parts[8]
 
   resource_group_name = coalesce(var.resource_group_name, local.law_resource_group)
-  location             = coalesce(var.location, data.azurerm_log_analytics_workspace.target.location)
+  location            = coalesce(var.location, data.azurerm_log_analytics_workspace.target.location)
 
   # One row per SARIF finding, emitted by templates/steps/emit-telemetry.yml
   # from the aggregate_reports job at the end of every security-scan run.

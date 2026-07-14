@@ -3,12 +3,12 @@ resource "azurerm_monitor_data_collection_rule" "devsecops" {
   resource_group_name         = local.resource_group_name
   location                    = local.location
   data_collection_endpoint_id = azurerm_monitor_data_collection_endpoint.devsecops.id
-  tags                         = var.tags
+  tags                        = var.tags
 
   destinations {
     log_analytics {
       workspace_resource_id = var.log_analytics_workspace_id
-      name                   = "devsecopsLaw"
+      name                  = "devsecopsLaw"
     }
   }
 
@@ -82,5 +82,5 @@ resource "azurerm_role_assignment" "publisher" {
   count                = var.publisher_principal_id == null ? 0 : 1
   scope                = azurerm_monitor_data_collection_rule.devsecops.id
   role_definition_name = "Monitoring Metrics Publisher"
-  principal_id          = var.publisher_principal_id
+  principal_id         = var.publisher_principal_id
 }
