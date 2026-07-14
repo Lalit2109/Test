@@ -86,6 +86,10 @@ Commits thin `azure-pipelines.yml` with `resources` + `extends@devsecops-templat
 
 `.security/suppressions.yml` under each app folder (`sourcePath`). See [exceptions.md](../docs/exceptions.md).
 
+Gitleaks findings (secrets) aren't covered by `suppressions.yml` — see
+[docs/gitleaks-secret-remediation.md](docs/gitleaks-secret-remediation.md) for
+rotating a credential and suppressing a finding found in old commit history.
+
 ## Reporting
 
 Cross-repo status (findings trend, scanner coverage, fleet compliance) via Log Analytics + an Azure Workbook — no paid add-ons. Opt in per pipeline with `enableTelemetry: true`. See [docs/reporting.md](docs/reporting.md) and [infra/monitoring/](infra/monitoring/).
