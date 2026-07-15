@@ -243,7 +243,7 @@
             "type": 3,
             "content": {
               "version": "KqlItem/1.0",
-              "query": "let LatestBuildPerRepo = DevSecOpsScans_CL\n| summarize arg_max(TimeGenerated, BuildId) by RepoName;\nDevSecOpsFindings_CL\n| join kind=inner (LatestBuildPerRepo) on RepoName\n| where BuildId == BuildId1\n| where Suppressed == false\n| summarize Count = count() by RepoName, Severity\n| evaluate pivot(Severity, sum(Count))\n| order by CRITICAL desc, HIGH desc",
+              "query": "let LatestBuildPerRepo = DevSecOpsScans_CL\n| summarize arg_max(TimeGenerated, BuildId) by RepoName;\nDevSecOpsFindings_CL\n| join kind=inner (LatestBuildPerRepo) on RepoName\n| where BuildId == BuildId1\n| where Suppressed == false\n| summarize Count = count() by RepoName, Severity\n| evaluate pivot(Severity, sum(Count))\n| order by column_ifexists('CRITICAL', 0) desc, column_ifexists('HIGH', 0) desc",
               "size": 0,
               "timeContext": { "durationMs": 2592000000 },
               "timeContextFromParameter": "TimeRange",
