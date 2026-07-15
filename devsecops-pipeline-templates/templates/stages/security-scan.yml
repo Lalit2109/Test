@@ -267,9 +267,14 @@ stages:
                   ArtifactName: 'CodeAnalysisLogs'
                   publishLocation: 'Container'
 
-          - publish: '$(Build.ArtifactStagingDirectory)'
-            artifact: 'security-bundle-$(Build.BuildId)'
-            displayName: '📤 Publish Security Bundle (SARIF + Summary)'
+          # Only the summary -- not the whole ArtifactStagingDirectory. That used to also
+          # publish security/sarif/*.sarif here, duplicating bytes already sitting in each
+          # scanner's own sarif-<name>-N artifact (confirmed live via the Artifacts published
+          # list). Raw SARIF's one canonical location is those per-job artifacts; this is only
+          # the human-readable digest.
+          - publish: '$(Build.ArtifactStagingDirectory)/security-summary.md'
+            artifact: 'security-summary-$(Build.BuildId)'
+            displayName: '📤 Publish Security Summary'
 
           - ${{ if parameters.enableTelemetry }}:
               - template: ../steps/emit-telemetry.yml

@@ -211,7 +211,7 @@ After parallel scans, one job **Aggregate SARIF + summary**:
 1. Downloads SARIF files from all scanner jobs  
 2. Builds **security-summary.md** (human-readable counts per tool)  
 3. Runs **Microsoft Defender for DevOps** → produces **`msdo.sarif`** for central cloud visibility  
-4. Publishes **security-bundle** artifact for auditors and triage  
+4. Publishes the summary as its own artifact for auditors and triage — raw SARIF isn't re-published here, it stays in each scanner's own artifact (`sarif-<scanner>-N`) to avoid storing the same bytes twice  
 
 ```mermaid
 flowchart LR
@@ -220,7 +220,7 @@ flowchart LR
   SARIF3["tfsec.sarif"] --> AGG
   AGG --> SUM["security-summary.md"]
   AGG --> MSDO["msdo.sarif → Defender"]
-  AGG --> BUNDLE["security-bundle artifact"]
+  AGG --> BUNDLE["security-summary artifact"]
 ```
 
 ---
@@ -264,7 +264,7 @@ flowchart LR
 | Evidence | Where to find it |
 |----------|------------------|
 | Per-scanner machine output | Pipeline artifacts `sarif-<scanner>` |
-| Combined summary | `security-bundle` → `security-summary.md` |
+| Combined summary | `security-summary-<buildId>` artifact → `security-summary.md` |
 | Microsoft cloud view | Defender for DevOps (`msdo.sarif`) |
 | Terraform plan | `tfplan-<buildId>` artifact (full runs) |
 | Sonar history | SonarQube portal (applications) |
