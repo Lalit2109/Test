@@ -49,6 +49,8 @@ stages:
 
 The `resources.repositories` block, `.security/suppressions.yml`, and branch-policy setup are all the same as the whole-pipeline form. Full worked example: [docs/examples/node-existing-pipeline.azure-pipelines.yml](examples/node-existing-pipeline.azure-pipelines.yml).
 
+If your own Build/Deploy stages are themselves `template:` references to an internal template repo (not inline `jobs:`), that's fine too — `resources.repositories` just gets a second entry alongside `devsecops-templates`, and our stage slots in the same way between your two stage templates. Worked example: [docs/examples/node-existing-pipeline-nested-templates.azure-pipelines.yml](examples/node-existing-pipeline-nested-templates.azure-pipelines.yml). One gotcha: a templated stage's name comes from whatever that template calls it internally, not something you can rename from the call site — check with whoever owns your internal template for the actual stage name before wiring `dependsOn`.
+
 ## First run
 
 Authorize the `devsecops-templates` repository when Azure DevOps prompts (YAML pipeline resource authorization).

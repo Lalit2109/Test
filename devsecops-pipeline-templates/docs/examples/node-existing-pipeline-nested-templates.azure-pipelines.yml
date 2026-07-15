@@ -1,0 +1,74 @@
+# Example: a team that already has its own build/deploy pipeline AND its own
+# internal template repo (not uncommon in larger orgs). Two resources.repositories
+# entries side by side -- their own template repo, and ours. Their Build/Deploy
+# stages are themselves template references to THEIR repo; ours is inserted as
+# just one more stage in the same list. Nothing about our SecurityScan stage
+# insertion changes just because their stages also happen to be templated.
+#
+# Key point: a stage's NAME comes from whatever the referenced template names
+# it internally (or a stageName-style parameter if the template exposes one),
+# not something the consumer can freely rename. dependsOn: [Build] below only
+# works because company-templates/ci-build.yml names its own stage "Build" --
+# check with whoever owns that template repo if you're not sure what name to
+# depend on.
+
+resources:
+  repositories:
+    - repository: company-templates          # this team's own internal template repo
+      type: git
+      name: Platform/company-pipeline-templates
+      ref: refs/tags/v4
+    - repository: devsecops-templates        # alias must be exactly this -- see consumer-pipeline.md
+      type: git
+      name: Platform/devsecops-pipeline-templates
+      ref: refs/tags/v1
+
+trigger:
+  branches:
+    include: ['*']
+  paths:
+    exclude:
+      - docs/**
+      - '**/*.md'
+
+pr:
+  branches:
+    include: [main, develop]
+  paths:
+    exclude:
+      - docs/**
+      - '**/*.md'
+
+stages:
+  # ---- Team-owned: their own build template, untouched ----
+  - template: templates/ci-build.yml@company-templates
+    parameters:
+      nodeVersion: '20.x'
+      packageManager: 'npm'
+      # whatever parameters company-templates/ci-build.yml declares -- this
+      # team's own contract, nothing to do with the platform templates below
+
+  # ---- Platform-owned: security scanning (the only platform-managed part) ----
+  - template: templates/stages/security-scan.yml@devsecops-templates
+    parameters:
+      agentPool:
+        name: managed-devops-pool
+        linuxImage: ubuntu-22.04
+        windowsImage: windows-2025
+      sourcePath: .
+      stack: node
+      projectName: payments-svc
+      dependsOn: [Build]          # must match the stage name company-templates/ci-build.yml actually produces
+      buildCommand: |
+        npm ci
+        npm run build
+      testCommand: 'npm test -- --coverage'
+      coverageReportPaths: 'coverage/lcov.info'
+
+  # ---- Team-owned: their own deploy template, gated on the platform's scan results ----
+  - template: templates/cd-deploy.yml@company-templates
+    parameters:
+      environment: 'dev'
+      appName: 'payments-svc-dev'
+      dependsOn: [Build, SecurityScan]
+      condition: "and(succeeded(), eq(variables['Build.SourceBranch'], 'refs/heads/main'))"
