@@ -26,8 +26,15 @@ jobs:
           set +e
           mkdir -p "$(SARIF_DIR)"
           cd "$(Build.SourcesDirectory)/${{ parameters.sourcePath }}"
+          # semgrep needs one --config per pack (--config="p/a p/b" tries to
+          # resolve the whole string as a single config and fails to fetch it,
+          # confirmed live) -- build one flag per space-separated entry instead.
+          CONFIG_ARGS=()
+          for c in ${{ parameters.config }}; do
+            CONFIG_ARGS+=(--config="$c")
+          done
           semgrep scan \
-            --config="${{ parameters.config }}" \
+            "${CONFIG_ARGS[@]}" \
             --sarif --sarif-output="$(SARIF_DIR)/semgrep.sarif" \
             --metrics=off \
             --error
