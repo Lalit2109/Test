@@ -36,34 +36,6 @@
       "name": "query - impact scorecard"
     },
     {
-      "type": 3,
-      "content": {
-        "version": "KqlItem/1.0",
-        "query": "DevSecOpsCompliance_CL\n| summarize FirstSeen = min(TimeGenerated) by RepoName\n| summarize Onboarded = count() by bin(FirstSeen, 7d)\n| order by FirstSeen asc\n| extend CumulativeRepos = row_cumsum(Onboarded)\n| project TimeGenerated = FirstSeen, CumulativeRepos",
-        "size": 0,
-        "timeContext": { "durationMs": 315360000000 },
-        "queryType": 0,
-        "resourceType": "microsoft.operationalinsights/workspaces",
-        "crossComponentResources": [ "${workspace_id}" ],
-        "visualization": "timechart"
-      },
-      "name": "query - onboarding growth"
-    },
-    {
-      "type": 3,
-      "content": {
-        "version": "KqlItem/1.0",
-        "query": "DevSecOpsFindings_CL\n| summarize FirstSeen = min(TimeGenerated) by Fingerprint, Scanner\n| summarize NewDistinctFindings = count() by bin(FirstSeen, 7d), Scanner\n| order by FirstSeen asc",
-        "size": 0,
-        "timeContext": { "durationMs": 315360000000 },
-        "queryType": 0,
-        "resourceType": "microsoft.operationalinsights/workspaces",
-        "crossComponentResources": [ "${workspace_id}" ],
-        "visualization": "timechart"
-      },
-      "name": "query - findings caught over time by scanner"
-    },
-    {
       "type": 9,
       "content": {
         "version": "KqlParameterItem/1.0",
@@ -82,6 +54,14 @@
                 { "durationMs": 7776000000 }
               ]
             }
+          },
+          {
+            "id": "a1b2c3d4-0002-4000-8000-000000000002",
+            "version": "KqlParameterItem/1.0",
+            "name": "Tab",
+            "type": 1,
+            "isRequired": true,
+            "value": "Overview"
           }
         ],
         "style": "pills",
@@ -91,140 +71,348 @@
       "name": "parameters - global"
     },
     {
-      "type": 3,
+      "type": 11,
       "content": {
-        "version": "KqlItem/1.0",
-        "query": "DevSecOpsFindings_CL\n| where Suppressed == false\n| summarize Count = count() by bin(TimeGenerated, 1d), Severity\n| order by TimeGenerated asc",
-        "size": 0,
-        "timeContext": { "durationMs": 2592000000 },
-        "timeContextFromParameter": "TimeRange",
-        "queryType": 0,
-        "resourceType": "microsoft.operationalinsights/workspaces",
-        "crossComponentResources": [ "${workspace_id}" ],
-        "visualization": "timechart"
+        "version": "LinkItem/1.0",
+        "style": "tabs",
+        "links": [
+          {
+            "id": "a1b2c3d4-0003-4000-8000-000000000001",
+            "cellValue": "Tab",
+            "linkTarget": "parameter",
+            "linkLabel": "📈 Overview",
+            "subTarget": "Overview",
+            "style": "link"
+          },
+          {
+            "id": "a1b2c3d4-0003-4000-8000-000000000002",
+            "cellValue": "Tab",
+            "linkTarget": "parameter",
+            "linkLabel": "🔍 Findings",
+            "subTarget": "Findings",
+            "style": "link"
+          },
+          {
+            "id": "a1b2c3d4-0003-4000-8000-000000000003",
+            "cellValue": "Tab",
+            "linkTarget": "parameter",
+            "linkLabel": "✅ Coverage",
+            "subTarget": "Coverage",
+            "style": "link"
+          },
+          {
+            "id": "a1b2c3d4-0003-4000-8000-000000000004",
+            "cellValue": "Tab",
+            "linkTarget": "parameter",
+            "linkLabel": "🏛️ Compliance",
+            "subTarget": "Compliance",
+            "style": "link"
+          }
+        ]
       },
-      "name": "query - findings trend"
+      "name": "links - tabs"
     },
     {
-      "type": 1,
+      "type": 12,
       "content": {
-        "json": "## Currently open findings by repo\nReconciled against each repo's most recent build so fixed/removed findings drop off — not a raw append-only count."
+        "version": "NotebookGroup/1.0",
+        "groupType": "editable",
+        "items": [
+          {
+            "type": 3,
+            "content": {
+              "version": "KqlItem/1.0",
+              "query": "DevSecOpsCompliance_CL\n| summarize FirstSeen = min(TimeGenerated) by RepoName\n| summarize Onboarded = count() by bin(FirstSeen, 7d)\n| order by FirstSeen asc\n| extend CumulativeRepos = row_cumsum(Onboarded)\n| project TimeGenerated = FirstSeen, CumulativeRepos",
+              "size": 0,
+              "timeContext": { "durationMs": 315360000000 },
+              "queryType": 0,
+              "resourceType": "microsoft.operationalinsights/workspaces",
+              "crossComponentResources": [ "${workspace_id}" ],
+              "visualization": "timechart"
+            },
+            "name": "query - onboarding growth"
+          },
+          {
+            "type": 3,
+            "content": {
+              "version": "KqlItem/1.0",
+              "query": "DevSecOpsFindings_CL\n| summarize FirstSeen = min(TimeGenerated) by Fingerprint, Scanner\n| summarize NewDistinctFindings = count() by bin(FirstSeen, 7d), Scanner\n| order by FirstSeen asc",
+              "size": 0,
+              "timeContext": { "durationMs": 315360000000 },
+              "queryType": 0,
+              "resourceType": "microsoft.operationalinsights/workspaces",
+              "crossComponentResources": [ "${workspace_id}" ],
+              "visualization": "timechart"
+            },
+            "name": "query - findings caught over time by scanner"
+          },
+          {
+            "type": 1,
+            "content": {
+              "json": "### Currently open findings, by severity and by scanner\nReconciled against each repo's most recent build (same logic as the Findings tab), not a raw append-only count. Severity ordered Critical → Low."
+            },
+            "name": "text - overview breakdown header"
+          },
+          {
+            "type": 3,
+            "content": {
+              "version": "KqlItem/1.0",
+              "query": "let LatestBuildPerRepo = DevSecOpsScans_CL\n| summarize arg_max(TimeGenerated, BuildId) by RepoName;\nDevSecOpsFindings_CL\n| join kind=inner (LatestBuildPerRepo) on RepoName\n| where BuildId == BuildId1\n| where Suppressed == false\n| summarize Count = count() by Severity\n| extend SortKey = case(Severity == 'CRITICAL', 0, Severity == 'HIGH', 1, Severity == 'MEDIUM', 2, Severity == 'LOW', 3, 4)\n| order by SortKey asc\n| project-away SortKey",
+              "size": 0,
+              "timeContext": { "durationMs": 315360000000 },
+              "queryType": 0,
+              "resourceType": "microsoft.operationalinsights/workspaces",
+              "crossComponentResources": [ "${workspace_id}" ],
+              "visualization": "piechart"
+            },
+            "name": "query - open findings by severity"
+          },
+          {
+            "type": 3,
+            "content": {
+              "version": "KqlItem/1.0",
+              "query": "let LatestBuildPerRepo = DevSecOpsScans_CL\n| summarize arg_max(TimeGenerated, BuildId) by RepoName;\nDevSecOpsFindings_CL\n| join kind=inner (LatestBuildPerRepo) on RepoName\n| where BuildId == BuildId1\n| where Suppressed == false\n| summarize OpenFindings = count() by Scanner\n| order by OpenFindings desc",
+              "size": 0,
+              "timeContext": { "durationMs": 315360000000 },
+              "queryType": 0,
+              "resourceType": "microsoft.operationalinsights/workspaces",
+              "crossComponentResources": [ "${workspace_id}" ],
+              "visualization": "barchart"
+            },
+            "name": "query - open findings by scanner"
+          }
+        ]
       },
-      "name": "text - open findings header"
+      "conditionalVisibility": {
+        "parameterName": "Tab",
+        "comparison": "isEqualTo",
+        "value": "Overview"
+      },
+      "name": "group - overview"
     },
     {
-      "type": 3,
+      "type": 12,
       "content": {
-        "version": "KqlItem/1.0",
-        "query": "let LatestBuildPerRepo = DevSecOpsScans_CL\n| summarize arg_max(TimeGenerated, BuildId) by RepoName;\nDevSecOpsFindings_CL\n| join kind=inner (LatestBuildPerRepo) on RepoName\n| where BuildId == BuildId1\n| where Suppressed == false\n| summarize Count = count() by RepoName, Severity\n| evaluate pivot(Severity, sum(Count))\n| order by CRITICAL desc, HIGH desc",
-        "size": 0,
-        "timeContext": { "durationMs": 2592000000 },
-        "timeContextFromParameter": "TimeRange",
-        "queryType": 0,
-        "resourceType": "microsoft.operationalinsights/workspaces",
-        "crossComponentResources": [ "${workspace_id}" ],
-        "visualization": "table"
+        "version": "NotebookGroup/1.0",
+        "groupType": "editable",
+        "items": [
+          {
+            "type": 3,
+            "content": {
+              "version": "KqlItem/1.0",
+              "query": "DevSecOpsFindings_CL\n| where Suppressed == false\n| summarize Count = count() by bin(TimeGenerated, 1d), Severity\n| order by TimeGenerated asc",
+              "size": 0,
+              "timeContext": { "durationMs": 2592000000 },
+              "timeContextFromParameter": "TimeRange",
+              "queryType": 0,
+              "resourceType": "microsoft.operationalinsights/workspaces",
+              "crossComponentResources": [ "${workspace_id}" ],
+              "visualization": "timechart"
+            },
+            "name": "query - findings trend"
+          },
+          {
+            "type": 1,
+            "content": {
+              "json": "## Top 10 repos by open findings\nSame reconciled-to-latest-build logic as below — ranks repos needing attention right now."
+            },
+            "name": "text - top repos header"
+          },
+          {
+            "type": 3,
+            "content": {
+              "version": "KqlItem/1.0",
+              "query": "let LatestBuildPerRepo = DevSecOpsScans_CL\n| summarize arg_max(TimeGenerated, BuildId) by RepoName;\nDevSecOpsFindings_CL\n| join kind=inner (LatestBuildPerRepo) on RepoName\n| where BuildId == BuildId1\n| where Suppressed == false\n| summarize OpenFindings = count() by RepoName\n| order by OpenFindings desc\n| take 10",
+              "size": 0,
+              "timeContext": { "durationMs": 315360000000 },
+              "queryType": 0,
+              "resourceType": "microsoft.operationalinsights/workspaces",
+              "crossComponentResources": [ "${workspace_id}" ],
+              "visualization": "barchart"
+            },
+            "name": "query - top repos by open findings"
+          },
+          {
+            "type": 1,
+            "content": {
+              "json": "## Currently open findings by repo\nReconciled against each repo's most recent build so fixed/removed findings drop off — not a raw append-only count."
+            },
+            "name": "text - open findings header"
+          },
+          {
+            "type": 3,
+            "content": {
+              "version": "KqlItem/1.0",
+              "query": "let LatestBuildPerRepo = DevSecOpsScans_CL\n| summarize arg_max(TimeGenerated, BuildId) by RepoName;\nDevSecOpsFindings_CL\n| join kind=inner (LatestBuildPerRepo) on RepoName\n| where BuildId == BuildId1\n| where Suppressed == false\n| summarize Count = count() by RepoName, Severity\n| evaluate pivot(Severity, sum(Count))\n| order by CRITICAL desc, HIGH desc",
+              "size": 0,
+              "timeContext": { "durationMs": 2592000000 },
+              "timeContextFromParameter": "TimeRange",
+              "queryType": 0,
+              "resourceType": "microsoft.operationalinsights/workspaces",
+              "crossComponentResources": [ "${workspace_id}" ],
+              "visualization": "table"
+            },
+            "name": "query - open findings by repo"
+          },
+          {
+            "type": 1,
+            "content": {
+              "json": "## Oldest open findings\nAge = days since first observed, restricted to findings still appearing in the last 7 days (i.e. not yet fixed/removed)."
+            },
+            "name": "text - age header"
+          },
+          {
+            "type": 3,
+            "content": {
+              "version": "KqlItem/1.0",
+              "query": "DevSecOpsFindings_CL\n| where Suppressed == false\n| summarize FirstSeen = min(TimeGenerated), LastSeen = max(TimeGenerated) by Fingerprint, RepoName, Scanner, Severity, Title\n| where LastSeen > ago(7d)\n| extend AgeDays = datetime_diff('day', now(), FirstSeen)\n| project RepoName, Scanner, Severity, Title, FirstSeen, AgeDays\n| order by AgeDays desc\n| take 50",
+              "size": 0,
+              "timeContext": { "durationMs": 7776000000 },
+              "queryType": 0,
+              "resourceType": "microsoft.operationalinsights/workspaces",
+              "crossComponentResources": [ "${workspace_id}" ],
+              "visualization": "table"
+            },
+            "name": "query - oldest open findings"
+          }
+        ]
       },
-      "name": "query - open findings by repo"
+      "conditionalVisibility": {
+        "parameterName": "Tab",
+        "comparison": "isEqualTo",
+        "value": "Findings"
+      },
+      "name": "group - findings"
     },
     {
-      "type": 1,
+      "type": 12,
       "content": {
-        "json": "## Oldest open findings\nAge = days since first observed, restricted to findings still appearing in the last 7 days (i.e. not yet fixed/removed)."
+        "version": "NotebookGroup/1.0",
+        "groupType": "editable",
+        "items": [
+          {
+            "type": 1,
+            "content": {
+              "json": "## Scanner coverage (last 7 days)\nLast run time per repo/scanner. Blank cell = that scanner produced no SARIF for that repo in the window — either it's disabled (`enableXxx: false`), or its job failed before publishing output. See scan-execution-model.md for which scanners are expected on which tier."
+            },
+            "name": "text - coverage header"
+          },
+          {
+            "type": 3,
+            "content": {
+              "version": "KqlItem/1.0",
+              "query": "DevSecOpsScans_CL\n| where TimeGenerated > ago(7d)\n| summarize LastRun = max(TimeGenerated) by RepoName, Scanner\n| evaluate pivot(Scanner, any(LastRun))",
+              "size": 0,
+              "timeContext": { "durationMs": 604800000 },
+              "queryType": 0,
+              "resourceType": "microsoft.operationalinsights/workspaces",
+              "crossComponentResources": [ "${workspace_id}" ],
+              "visualization": "table"
+            },
+            "name": "query - coverage matrix"
+          },
+          {
+            "type": 1,
+            "content": {
+              "json": "## Scan run outcomes over time\n`completed` vs `parse-error` (a scanner produced SARIF but emit-telemetry.py couldn't parse it) per day. A job that fails before writing SARIF at all doesn't appear here — check the coverage matrix above for that case."
+            },
+            "name": "text - scan outcomes header"
+          },
+          {
+            "type": 3,
+            "content": {
+              "version": "KqlItem/1.0",
+              "query": "DevSecOpsScans_CL\n| summarize Count = count() by bin(TimeGenerated, 1d), Status\n| order by TimeGenerated asc",
+              "size": 0,
+              "timeContext": { "durationMs": 2592000000 },
+              "timeContextFromParameter": "TimeRange",
+              "queryType": 0,
+              "resourceType": "microsoft.operationalinsights/workspaces",
+              "crossComponentResources": [ "${workspace_id}" ],
+              "visualization": "areachart"
+            },
+            "name": "query - scan outcomes over time"
+          },
+          {
+            "type": 1,
+            "content": {
+              "json": "## Suppression usage\nCounts of findings currently marked `Suppressed = true` via `.security/suppressions.yml`. Expiry is enforced at gate time (see `exceptions.md`) but expiry metadata isn't in this table yet — cross-check against the suppressions file for now."
+            },
+            "name": "text - suppressions header"
+          },
+          {
+            "type": 3,
+            "content": {
+              "version": "KqlItem/1.0",
+              "query": "DevSecOpsFindings_CL\n| where Suppressed == true\n| summarize Count = dcount(Fingerprint) by RepoName, Scanner\n| order by Count desc\n| take 50",
+              "size": 0,
+              "timeContext": { "durationMs": 2592000000 },
+              "timeContextFromParameter": "TimeRange",
+              "queryType": 0,
+              "resourceType": "microsoft.operationalinsights/workspaces",
+              "crossComponentResources": [ "${workspace_id}" ],
+              "visualization": "table"
+            },
+            "name": "query - suppressions"
+          }
+        ]
       },
-      "name": "text - age header"
+      "conditionalVisibility": {
+        "parameterName": "Tab",
+        "comparison": "isEqualTo",
+        "value": "Coverage"
+      },
+      "name": "group - coverage"
     },
     {
-      "type": 3,
+      "type": 12,
       "content": {
-        "version": "KqlItem/1.0",
-        "query": "DevSecOpsFindings_CL\n| where Suppressed == false\n| summarize FirstSeen = min(TimeGenerated), LastSeen = max(TimeGenerated) by Fingerprint, RepoName, Scanner, Severity, Title\n| where LastSeen > ago(7d)\n| extend AgeDays = datetime_diff('day', now(), FirstSeen)\n| project RepoName, Scanner, Severity, Title, FirstSeen, AgeDays\n| order by AgeDays desc\n| take 50",
-        "size": 0,
-        "timeContext": { "durationMs": 7776000000 },
-        "queryType": 0,
-        "resourceType": "microsoft.operationalinsights/workspaces",
-        "crossComponentResources": [ "${workspace_id}" ],
-        "visualization": "table"
+        "version": "NotebookGroup/1.0",
+        "groupType": "editable",
+        "items": [
+          {
+            "type": 1,
+            "content": {
+              "json": "## Fleet compliance (latest snapshot per repo)\nFrom `compliance-report.ps1`. Requires that script to be run with `-DceEndpoint`/`-DcrImmutableId` — see `docs/reporting.md`."
+            },
+            "name": "text - compliance header"
+          },
+          {
+            "type": 3,
+            "content": {
+              "version": "KqlItem/1.0",
+              "query": "DevSecOpsCompliance_CL\n| summarize arg_max(TimeGenerated, *) by RepoName\n| summarize Count = count() by Status\n| order by Count desc",
+              "size": 0,
+              "timeContext": { "durationMs": 7776000000 },
+              "queryType": 0,
+              "resourceType": "microsoft.operationalinsights/workspaces",
+              "crossComponentResources": [ "${workspace_id}" ],
+              "visualization": "piechart"
+            },
+            "name": "query - compliance distribution"
+          },
+          {
+            "type": 3,
+            "content": {
+              "version": "KqlItem/1.0",
+              "query": "DevSecOpsCompliance_CL\n| summarize arg_max(TimeGenerated, *) by RepoName\n| project RepoName, ProjectName, Status, PinnedRef, CompliantRef, HasBuildPolicy, LastBuildResult, SuppressionsCount\n| order by Status asc, RepoName asc",
+              "size": 0,
+              "timeContext": { "durationMs": 7776000000 },
+              "queryType": 0,
+              "resourceType": "microsoft.operationalinsights/workspaces",
+              "crossComponentResources": [ "${workspace_id}" ],
+              "visualization": "table"
+            },
+            "name": "query - compliance detail"
+          }
+        ]
       },
-      "name": "query - oldest open findings"
-    },
-    {
-      "type": 1,
-      "content": {
-        "json": "## Scanner coverage (last 7 days)\nLast run time per repo/scanner. Blank cell = that scanner produced no SARIF for that repo in the window — either it's disabled (`enableXxx: false`), or its job failed before publishing output. See scan-execution-model.md for which scanners are expected on which tier."
+      "conditionalVisibility": {
+        "parameterName": "Tab",
+        "comparison": "isEqualTo",
+        "value": "Compliance"
       },
-      "name": "text - coverage header"
-    },
-    {
-      "type": 3,
-      "content": {
-        "version": "KqlItem/1.0",
-        "query": "DevSecOpsScans_CL\n| where TimeGenerated > ago(7d)\n| summarize LastRun = max(TimeGenerated) by RepoName, Scanner\n| evaluate pivot(Scanner, any(LastRun))",
-        "size": 0,
-        "timeContext": { "durationMs": 604800000 },
-        "queryType": 0,
-        "resourceType": "microsoft.operationalinsights/workspaces",
-        "crossComponentResources": [ "${workspace_id}" ],
-        "visualization": "table"
-      },
-      "name": "query - coverage matrix"
-    },
-    {
-      "type": 1,
-      "content": {
-        "json": "## Suppression usage\nCounts of findings currently marked `Suppressed = true` via `.security/suppressions.yml`. Expiry is enforced at gate time (see `exceptions.md`) but expiry metadata isn't in this table yet — cross-check against the suppressions file for now."
-      },
-      "name": "text - suppressions header"
-    },
-    {
-      "type": 3,
-      "content": {
-        "version": "KqlItem/1.0",
-        "query": "DevSecOpsFindings_CL\n| where Suppressed == true\n| summarize Count = dcount(Fingerprint) by RepoName, Scanner\n| order by Count desc\n| take 50",
-        "size": 0,
-        "timeContext": { "durationMs": 2592000000 },
-        "timeContextFromParameter": "TimeRange",
-        "queryType": 0,
-        "resourceType": "microsoft.operationalinsights/workspaces",
-        "crossComponentResources": [ "${workspace_id}" ],
-        "visualization": "table"
-      },
-      "name": "query - suppressions"
-    },
-    {
-      "type": 1,
-      "content": {
-        "json": "## Fleet compliance (latest snapshot per repo)\nFrom `compliance-report.ps1`. Requires that script to be run with `-DceEndpoint`/`-DcrImmutableId` — see `docs/reporting.md`."
-      },
-      "name": "text - compliance header"
-    },
-    {
-      "type": 3,
-      "content": {
-        "version": "KqlItem/1.0",
-        "query": "DevSecOpsCompliance_CL\n| summarize arg_max(TimeGenerated, *) by RepoName\n| summarize Count = count() by Status\n| order by Count desc",
-        "size": 0,
-        "timeContext": { "durationMs": 7776000000 },
-        "queryType": 0,
-        "resourceType": "microsoft.operationalinsights/workspaces",
-        "crossComponentResources": [ "${workspace_id}" ],
-        "visualization": "piechart"
-      },
-      "name": "query - compliance distribution"
-    },
-    {
-      "type": 3,
-      "content": {
-        "version": "KqlItem/1.0",
-        "query": "DevSecOpsCompliance_CL\n| summarize arg_max(TimeGenerated, *) by RepoName\n| project RepoName, ProjectName, Status, PinnedRef, CompliantRef, HasBuildPolicy, LastBuildResult, SuppressionsCount\n| order by Status asc, RepoName asc",
-        "size": 0,
-        "timeContext": { "durationMs": 7776000000 },
-        "queryType": 0,
-        "resourceType": "microsoft.operationalinsights/workspaces",
-        "crossComponentResources": [ "${workspace_id}" ],
-        "visualization": "table"
-      },
-      "name": "query - compliance detail"
+      "name": "group - compliance"
     }
   ],
   "styleSettings": {},
