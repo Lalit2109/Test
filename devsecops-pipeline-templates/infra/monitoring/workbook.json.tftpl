@@ -197,24 +197,61 @@
         "groupType": "editable",
         "items": [
           {
+            "type": 9,
+            "content": {
+              "version": "KqlParameterItem/1.0",
+              "parameters": [
+                {
+                  "id": "a1b2c3d4-0004-4000-8000-000000000001",
+                  "version": "KqlParameterItem/1.0",
+                  "name": "RepoFilter",
+                  "type": 2,
+                  "isRequired": true,
+                  "multiSelect": true,
+                  "quote": "'",
+                  "delimiter": ",",
+                  "query": "DevSecOpsScans_CL\n| distinct RepoName\n| order by RepoName asc\n| project Value = RepoName, Label = RepoName",
+                  "crossComponentResources": [ "${workspace_id}" ],
+                  "value": [ "value::all" ],
+                  "typeSettings": {
+                    "additionalResourceOptions": [ "value::all" ],
+                    "showDefault": false
+                  },
+                  "queryType": 0,
+                  "resourceType": "microsoft.operationalinsights/workspaces"
+                }
+              ],
+              "style": "pills",
+              "queryType": 0,
+              "resourceType": "microsoft.operationalinsights/workspaces"
+            },
+            "name": "parameters - repo filter"
+          },
+          {
+            "type": 1,
+            "content": {
+              "json": "## New findings per week\nDistinct findings (by Fingerprint) counted at first appearance, not per-build -- the same finding re-detected across 20 builds counts once, the week it was first seen. Fleet-wide, not affected by the repo filter below."
+            },
+            "name": "text - trend header"
+          },
+          {
             "type": 3,
             "content": {
               "version": "KqlItem/1.0",
-              "query": "DevSecOpsFindings_CL\n| where Suppressed == false\n| summarize Count = count() by bin(TimeGenerated, 1d), Severity\n| order by TimeGenerated asc",
+              "query": "DevSecOpsFindings_CL\n| where Suppressed == false\n| summarize FirstSeen = min(TimeGenerated) by Fingerprint, Severity\n| summarize NewFindings = count() by bin(FirstSeen, 7d), Severity\n| order by FirstSeen asc",
               "size": 0,
-              "timeContext": { "durationMs": 2592000000 },
-              "timeContextFromParameter": "TimeRange",
+              "timeContext": { "durationMs": 315360000000 },
               "queryType": 0,
               "resourceType": "microsoft.operationalinsights/workspaces",
               "crossComponentResources": [ "${workspace_id}" ],
               "visualization": "timechart"
             },
-            "name": "query - findings trend"
+            "name": "query - new findings per week"
           },
           {
             "type": 1,
             "content": {
-              "json": "## Top 10 repos by open findings\nSame reconciled-to-latest-build logic as below — ranks repos needing attention right now."
+              "json": "## Top 10 repos by open findings\nSame reconciled-to-latest-build logic as below — ranks repos needing attention right now. Fleet-wide ranking, not affected by the repo filter below."
             },
             "name": "text - top repos header"
           },
@@ -235,7 +272,7 @@
           {
             "type": 1,
             "content": {
-              "json": "## Currently open findings by repo\nReconciled against each repo's most recent build so fixed/removed findings drop off — not a raw append-only count."
+              "json": "## Currently open findings by repo\nReconciled against each repo's most recent build so fixed/removed findings drop off — not a raw append-only count. Respects the repo filter above."
             },
             "name": "text - open findings header"
           },
@@ -243,7 +280,7 @@
             "type": 3,
             "content": {
               "version": "KqlItem/1.0",
-              "query": "let LatestBuildPerRepo = DevSecOpsScans_CL\n| summarize arg_max(TimeGenerated, BuildId) by RepoName;\nDevSecOpsFindings_CL\n| join kind=inner (LatestBuildPerRepo) on RepoName\n| where BuildId == BuildId1\n| where Suppressed == false\n| summarize Count = count() by RepoName, Severity\n| evaluate pivot(Severity, sum(Count))\n| order by column_ifexists('CRITICAL', 0) desc, column_ifexists('HIGH', 0) desc",
+              "query": "let LatestBuildPerRepo = DevSecOpsScans_CL\n| summarize arg_max(TimeGenerated, BuildId) by RepoName;\nDevSecOpsFindings_CL\n| where RepoName in ({RepoFilter})\n| join kind=inner (LatestBuildPerRepo) on RepoName\n| where BuildId == BuildId1\n| where Suppressed == false\n| summarize Count = count() by RepoName, Severity\n| evaluate pivot(Severity, sum(Count))\n| order by column_ifexists('CRITICAL', 0) desc, column_ifexists('HIGH', 0) desc",
               "size": 0,
               "timeContext": { "durationMs": 2592000000 },
               "timeContextFromParameter": "TimeRange",
@@ -257,7 +294,7 @@
           {
             "type": 1,
             "content": {
-              "json": "## Oldest open findings\nAge = days since first observed, restricted to findings still appearing in the last 7 days (i.e. not yet fixed/removed)."
+              "json": "## Oldest open findings\nAge = days since first observed, restricted to findings still appearing in the last 7 days (i.e. not yet fixed/removed). Respects the repo filter above."
             },
             "name": "text - age header"
           },
@@ -265,7 +302,7 @@
             "type": 3,
             "content": {
               "version": "KqlItem/1.0",
-              "query": "DevSecOpsFindings_CL\n| where Suppressed == false\n| summarize FirstSeen = min(TimeGenerated), LastSeen = max(TimeGenerated) by Fingerprint, RepoName, Scanner, Severity, Title\n| where LastSeen > ago(7d)\n| extend AgeDays = datetime_diff('day', now(), FirstSeen)\n| project RepoName, Scanner, Severity, Title, FirstSeen, AgeDays\n| order by AgeDays desc\n| take 50",
+              "query": "DevSecOpsFindings_CL\n| where RepoName in ({RepoFilter})\n| where Suppressed == false\n| summarize FirstSeen = min(TimeGenerated), LastSeen = max(TimeGenerated) by Fingerprint, RepoName, Scanner, Severity, Title\n| where LastSeen > ago(7d)\n| extend AgeDays = datetime_diff('day', now(), FirstSeen)\n| project RepoName, Scanner, Severity, Title, FirstSeen, AgeDays\n| order by AgeDays desc\n| take 50",
               "size": 0,
               "timeContext": { "durationMs": 7776000000 },
               "queryType": 0,
