@@ -31,6 +31,6 @@ Or `cd infra/monitoring && terraform init && terraform plan` directly if you'd r
 ## After apply
 
 1. `terraform output` — copy `data_collection_endpoint_ingest_url` and `data_collection_rule_immutable_id` into `templates/variables/monitoring.yml`.
-2. Create an ADO service connection with workload identity federation (no secret) whose app registration is the `publisher_principal_id` you passed above. Name it to match `AZURE_MONITOR_SERVICE_CONNECTION` in `templates/variables/monitoring.yml`.
+2. Create an ADO service connection with workload identity federation (no secret) whose app registration is the `publisher_principal_id` you passed above. Name it to match the `azureMonitorServiceConnection` parameter default (`'devsecops-monitor-publisher'`) in `templates/stages/security-scan.yml` — or override that default to match whatever you named it.
 3. Flip `enableTelemetry: true` on a pilot repo's pipeline (via `templates/stages/security-scan.yml` parameters) before rolling out further.
 4. Open the Workbook: `terraform output workbook_id`, then Azure Portal → Monitor → Workbooks.

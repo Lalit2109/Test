@@ -12,7 +12,7 @@ parameters:
     default: ''
   - name: sonarServiceConnection
     type: string
-    default: '$(SONAR_SERVICE_CONNECTION)'
+    default: 'sonarqube-prod'
   - name: buildCommand
     type: string
     default: ''

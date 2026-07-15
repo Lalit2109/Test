@@ -17,7 +17,7 @@ parameters:
     default: ''
   - name: sonarServiceConnection
     type: string
-    default: '$(SONAR_SERVICE_CONNECTION)'
+    default: 'sonarqube-prod'  # was $(SONAR_SERVICE_CONNECTION) -- macro, same bug as azureMonitorServiceConnection
   - name: buildCommand
     type: string
     default: ''
@@ -57,6 +57,9 @@ parameters:
   - name: enableTelemetry
     type: boolean
     default: false
+  - name: azureMonitorServiceConnection
+    type: string
+    default: 'devsecops-monitor-publisher'
   # Mutually exclusive with MSDO's own CodeAnalysisLogs publish: both writing to
   # that artifact in the same run confused the Scans tab extension (MSDO's own
   # checkov/eslint rows plus our own duplicated, differently cased; our tools
@@ -273,3 +276,4 @@ stages:
                 parameters:
                   sourcePath: ${{ parameters.sourcePath }}
                   stack: ${{ parameters.stack }}
+                  azureMonitorServiceConnection: ${{ parameters.azureMonitorServiceConnection }}

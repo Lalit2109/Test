@@ -25,8 +25,8 @@ Auth is workload-identity-federated (OIDC) end to end — no stored secrets. The
 ## Setup
 
 1. `infra/monitoring/` (Terraform, not Bicep — see [infra/monitoring/README.md](../infra/monitoring/README.md)) creates the 3 custom tables + DCE + DCR in a Log Analytics workspace **you already own** — it never creates the workspace itself.
-2. Copy the `terraform output` values into `templates/variables/monitoring.yml`.
-3. Create the workload-identity-federated ADO service connection named there (`AZURE_MONITOR_SERVICE_CONNECTION`), whose app registration is the `publisher_principal_id` passed to Terraform.
+2. Copy the `terraform output` values `data_collection_endpoint_ingest_url` / `data_collection_rule_immutable_id` into `templates/variables/monitoring.yml`.
+3. Create the workload-identity-federated ADO service connection matching the `azureMonitorServiceConnection` parameter default (`'devsecops-monitor-publisher'`) in `templates/stages/security-scan.yml`, whose app registration is the `publisher_principal_id` passed to Terraform.
 4. Set `enableTelemetry: true` when calling `templates/stages/security-scan.yml` — off by default, so this doesn't touch any of the 350 existing repos until you opt a pipeline in. Pilot on one or two repos first.
 5. Optionally run `scripts/compliance-report.ps1` with `-DceEndpoint` / `-DcrImmutableId` (in addition to its existing CSV/Teams output) so the Workbook's compliance tab has trend data, not just the latest CSV.
 

@@ -5,13 +5,18 @@ parameters:
   - name: stack
     type: string
     default: ''
+  # Must be a parameter, not a $(variable) -- connected-service inputs resolve
+  # at compile time, and a runtime macro here fails with "not found".
+  - name: azureMonitorServiceConnection
+    type: string
+    default: 'devsecops-monitor-publisher'
 
 steps:
   - task: AzureCLI@2
     displayName: '🔐 Get Azure Monitor Token'
     condition: always()
     inputs:
-      azureSubscription: '$(AZURE_MONITOR_SERVICE_CONNECTION)'
+      azureSubscription: '${{ parameters.azureMonitorServiceConnection }}'
       scriptType: bash
       scriptLocation: inlineScript
       inlineScript: |

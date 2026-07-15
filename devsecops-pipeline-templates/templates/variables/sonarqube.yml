@@ -1,5 +1,6 @@
 variables:
   SONAR_HOST_URL: 'https://sonarqube.internal.example.com'
-  SONAR_SERVICE_CONNECTION: 'sonarqube-prod'
+  # Service connection name lives in sonarServiceConnection's default (parameter, not
+  # variable -- connected-service inputs need compile-time resolution), not here.
   SONAR_QUALITY_GATE_WAIT: 'true'
   SONAR_QUALITY_GATE_TIMEOUT: '300'

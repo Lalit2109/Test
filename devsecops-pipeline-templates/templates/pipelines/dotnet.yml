@@ -18,7 +18,7 @@ parameters:
     default: ''
   - name: sonarServiceConnection
     type: string
-    default: '$(SONAR_SERVICE_CONNECTION)'
+    default: 'sonarqube-prod'  # was $(SONAR_SERVICE_CONNECTION) -- macro, same bug as azureMonitorServiceConnection
   - name: buildConfiguration
     type: string
     default: 'Release'
